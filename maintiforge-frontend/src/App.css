@@ -1,0 +1,139 @@
+
+.app-layout {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+
+  width: 100%;
+  min-height: 100vh;
+
+  background: var(--bg-primary);
+}
+
+.app-main {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 100vh;
+
+  padding: 42px 48px;
+  background: var(--bg-primary);
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.page-eyebrow {
+  display: block;
+  margin-bottom: 12px;
+
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.8px;
+}
+
+.page-heading {
+  margin: 0;
+
+  color: var(--text-primary);
+  font-size: 30px;
+  line-height: 1.25;
+  font-weight: 750;
+  letter-spacing: -1px;
+}
+
+.page-subtitle {
+  margin: 10px 0 0;
+
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+  font-weight: 450;
+}
+
+@media (max-width: 768px) {
+  .app-main {
+    padding: 30px 22px;
+  }
+
+  .page-heading {
+    font-size: 25px;
+  }
+}
+
+/* Dashboard two-column layout */
+
+.dashboard-content-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 24px;
+  margin-top: 28px;
+}
+
+.dashboard-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 24px;
+}
+
+/* Remove individual section margins inside the grid */
+
+.dashboard-column > section {
+  margin-top: 0;
+}
+
+/* Tablet layout */
+
+@media (max-width: 1100px) {
+  .dashboard-content-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+}
+
+/* Mobile layout */
+
+@media (max-width: 768px) {
+  .dashboard-content-grid {
+    margin-top: 22px;
+    gap: 18px;
+  }
+
+  .dashboard-column {
+    gap: 18px;
+  }
+}
+
+.placeholder-page {
+  margin-top: 32px;
+  padding: 40px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.placeholder-page h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.placeholder-page p {
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+  .placeholder-page {
+    padding: 24px;
+  }
+}

@@ -1,0 +1,182 @@
+
+.topbar {
+  width: 100%;
+  min-height: 64px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+
+  margin-bottom: 42px;
+}
+
+.topbar-search {
+  width: min(420px, 55%);
+  height: 46px;
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 0 15px;
+  border-radius: var(--radius-md);
+
+  background: var(--surface);
+  color: var(--text-secondary);
+
+  box-shadow: var(--shadow-inset);
+}
+
+.topbar-search input {
+  flex: 1;
+  min-width: 0;
+
+  border: none;
+  outline: none;
+
+  background: transparent;
+  color: var(--text-primary);
+
+  font-size: 12px;
+}
+
+.topbar-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.search-shortcut {
+  padding: 4px 7px;
+  border-radius: 6px;
+
+  background: var(--surface-secondary);
+  color: var(--text-muted);
+
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.topbar-icon-button {
+  position: relative;
+
+  width: 43px;
+  height: 43px;
+
+  display: grid;
+  place-items: center;
+
+  border: none;
+  border-radius: 14px;
+
+  background: var(--surface);
+  color: var(--text-secondary);
+
+  box-shadow: var(--shadow-raised);
+
+  cursor: pointer;
+  transition: 200ms ease;
+}
+
+.topbar-icon-button:hover {
+  color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.notification-indicator {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+
+  background: #e66b72;
+  border: 1px solid var(--surface);
+}
+
+.topbar-divider {
+  width: 1px;
+  height: 34px;
+  background: var(--shadow-dark);
+}
+
+.profile-button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  padding: 5px;
+  border: none;
+  border-radius: 14px;
+
+  background: transparent;
+  color: var(--text-primary);
+
+  cursor: pointer;
+}
+
+.profile-avatar {
+  width: 40px;
+  height: 40px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 13px;
+  background: var(--surface);
+
+  color: var(--accent);
+  box-shadow: var(--shadow-raised);
+}
+
+.profile-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.profile-name {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.profile-role {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.profile-button > svg {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+
+  .topbar-search {
+    width: auto;
+    flex: 1;
+  }
+
+  .search-shortcut,
+  .profile-details,
+  .profile-button > svg,
+  .topbar-divider {
+    display: none;
+  }
+
+  .topbar-actions {
+    gap: 10px;
+  }
+}

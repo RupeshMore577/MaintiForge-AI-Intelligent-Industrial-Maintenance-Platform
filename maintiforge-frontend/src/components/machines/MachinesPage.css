@@ -1,0 +1,242 @@
+
+.machines-page {
+  margin-top: 30px;
+  min-width: 0;
+}
+
+.machines-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.machines-page-description h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.machines-page-description p {
+  margin: 7px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.machines-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.machine-action-button,
+.machine-add-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 15px;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.machine-action-button {
+  color: var(--text-primary);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.machine-add-button {
+  color: white;
+  background: #5278d5;
+}
+
+.machine-add-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.machine-action-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.machines-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 18px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-inset);
+  color: var(--text-secondary);
+}
+
+.machines-search input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.machines-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.machines-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 28px 0 16px;
+}
+
+.machines-list-header div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.machines-list-header > span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.machines-table-wrapper {
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.machines-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.machines-table th {
+  padding: 17px 20px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.machines-table td {
+  padding: 17px 20px;
+  border-top: 1px solid var(--shadow-dark);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.machine-table-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.machine-table-name div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.machine-table-name strong {
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.machine-table-name small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.machine-table-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.registry-status {
+  display: inline-block;
+  padding: 7px 11px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.registry-status.operational {
+  color: #20a477;
+  background: rgba(32, 164, 119, 0.12);
+}
+
+.registry-status.maintenance {
+  color: #d69b35;
+  background: rgba(214, 155, 53, 0.13);
+}
+
+.registry-status.critical {
+  color: #d65d67;
+  background: rgba(214, 93, 103, 0.13);
+}
+
+.machines-message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 150px;
+  padding: 25px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.machines-error {
+  color: #d65d67;
+  flex-wrap: wrap;
+}
+
+.machines-error button {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 9px;
+  color: var(--text-primary);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .machines-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .machines-actions {
+    width: 100%;
+  }
+
+  .machine-action-button,
+  .machine-add-button {
+    flex: 1;
+  }
+}

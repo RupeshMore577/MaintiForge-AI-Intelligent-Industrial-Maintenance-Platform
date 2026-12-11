@@ -1,0 +1,157 @@
+
+.critical-alerts-section {
+  margin-top: 28px;
+  padding: 26px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.alerts-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.alerts-section-header h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+.alerts-section-header p {
+  margin: 7px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.alerts-count {
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  color: #d65d67;
+  background: var(--surface);
+  box-shadow: var(--shadow-inset);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.alert-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 17px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-inset);
+  transition: transform 180ms ease;
+}
+
+.alert-card:hover {
+  transform: translateY(-2px);
+}
+
+.alert-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.alert-icon.critical {
+  color: #d65d67;
+}
+
+.alert-icon.high {
+  color: #d69b35;
+}
+
+.alert-icon.medium {
+  color: #5278d5;
+}
+
+.alert-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.alert-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.alert-title-row h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.alert-content > p {
+  margin: 7px 0 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.alert-severity {
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.alert-severity.critical {
+  color: #d65d67;
+  background: rgba(214, 93, 103, 0.13);
+}
+
+.alert-severity.high {
+  color: #d69b35;
+  background: rgba(214, 155, 53, 0.13);
+}
+
+.alert-severity.medium {
+  color: #5278d5;
+  background: rgba(82, 120, 213, 0.12);
+}
+
+.alert-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+@media (max-width: 600px) {
+  .critical-alerts-section {
+    padding: 18px;
+  }
+
+  .alert-card {
+    align-items: flex-start;
+    gap: 11px;
+    padding: 13px;
+  }
+
+  .alert-title-row h3 {
+    font-size: 12px;
+  }
+}
