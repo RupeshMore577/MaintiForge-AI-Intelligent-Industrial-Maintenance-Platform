@@ -8,6 +8,8 @@ import Sidebar, {
 
 import Topbar from "./components/layout/Topbar";
 import MachinesPage from "./components/machines/MachinesPage";
+import WorkOrdersPage from "./components/workorders/WorkOrdersPage";
+
 import DashboardStats from "./components/dashboard/DashboardStats";
 import MachineStatus from "./components/dashboard/MachineStatus";
 import RecentWorkOrders from "./components/dashboard/RecentWorkOrders";
@@ -50,8 +52,12 @@ function App() {
             </div>
           </>
         );
-        case "Machines":
-  return <MachinesPage />;
+
+      case "Machines":
+        return <MachinesPage />;
+
+      case "Work Orders":
+        return <WorkOrdersPage />;
 
       default:
         return (
