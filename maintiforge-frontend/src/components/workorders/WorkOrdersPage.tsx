@@ -213,7 +213,7 @@ function WorkOrdersPage() {
       <div className="workorders-header">
         <div>
           <div className="workorders-eyebrow">MAINTENANCE MANAGEMENT</div>
-          <h1>Work Orders</h1>
+        <p>Track, assign, and manage industrial maintenance work orders.</p>
           <p>Manage breakdown reports, repair assignments and work progress.</p>
         </div>
 
