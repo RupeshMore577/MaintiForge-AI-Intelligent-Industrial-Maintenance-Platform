@@ -1,5 +1,13 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+
 import {
   ClipboardList,
   Plus,
@@ -11,6 +19,7 @@ import {
   CheckCircle2,
   Wrench,
 } from "lucide-react";
+
 import "./WorkOrdersPage.css";
 
 const WORK_ORDERS_API = "http://localhost:8080/api/work-orders";
@@ -61,8 +70,12 @@ function WorkOrdersPage() {
   const [machines, setMachines] = useState<Machine[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [busyOrderId, setBusyOrderId] = useState<number | null>(null);
+
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
+
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [showForm, setShowForm] = useState(false);
@@ -118,7 +131,8 @@ function WorkOrdersPage() {
         order.workOrderNumber?.toLowerCase().includes(search) ||
         order.title?.toLowerCase().includes(search) ||
         order.machineCode?.toLowerCase().includes(search) ||
-        order.reportedBy?.toLowerCase().includes(search);
+        order.reportedBy?.toLowerCase().includes(search) ||
+        order.assignedEngineer?.toLowerCase().includes(search);
 
       const matchesStatus =
         statusFilter === "ALL" || order.status === statusFilter;
@@ -127,22 +141,23 @@ function WorkOrdersPage() {
     });
   }, [workOrders, searchTerm, statusFilter]);
 
-  const counts = useMemo(() => ({
-    total: workOrders.length,
-    open: workOrders.filter((order) => order.status === "OPEN").length,
-    inProgress: workOrders.filter(
-      (order) => order.status === "IN_PROGRESS"
-    ).length,
-    resolved: workOrders.filter(
-      (order) =>
-        order.status === "RESOLVED" || order.status === "CLOSED"
-    ).length,
-  }), [workOrders]);
+  const counts = useMemo(
+    () => ({
+      total: workOrders.length,
+      open: workOrders.filter((order) => order.status === "OPEN").length,
+      inProgress: workOrders.filter(
+        (order) => order.status === "IN_PROGRESS"
+      ).length,
+      resolved: workOrders.filter(
+        (order) =>
+          order.status === "RESOLVED" || order.status === "CLOSED"
+      ).length,
+    }),
+    [workOrders]
+  );
 
   const handleFormChange = (
-    event: React.ChangeEvent<
-      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
+    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { name, value } = event.target;
 
@@ -153,7 +168,7 @@ function WorkOrdersPage() {
   };
 
   const handleCreateWorkOrder = async (
-    event: React.FormEvent<HTMLFormElement>
+    event: FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
     setFormError("");
@@ -184,6 +199,7 @@ function WorkOrdersPage() {
 
       setFormData(initialForm);
       setShowForm(false);
+      setActionMessage("Work order created successfully.");
       await fetchData();
     } catch (err) {
       setFormError(
@@ -193,6 +209,57 @@ function WorkOrdersPage() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Handles the work order lifecycle actions.
+  const handleWorkflowAction = async (
+    order: WorkOrder,
+    action: "assign" | "start" | "resolve" | "close"
+  ) => {
+    setActionMessage("");
+
+    let url = `${WORK_ORDERS_API}/${order.id}/${action}`;
+
+    if (action === "assign") {
+      const engineer = window.prompt("Enter maintenance engineer name:");
+
+      if (!engineer?.trim()) return;
+
+      url += `?engineerName=${encodeURIComponent(engineer.trim())}`;
+    }
+
+    if (action === "resolve") {
+      const notes = window.prompt("Enter repair and resolution notes:");
+
+      if (!notes?.trim()) return;
+
+      url += `?resolutionNotes=${encodeURIComponent(notes.trim())}`;
+    }
+
+    setBusyOrderId(order.id);
+
+    try {
+      const response = await fetch(url, {
+        method: "PATCH",
+      });
+
+      if (!response.ok) {
+        const message = await response.text();
+        throw new Error(message || `Unable to ${action} work order.`);
+      }
+
+      setActionMessage(
+        `Work order ${order.workOrderNumber} updated successfully.`
+      );
+
+      await fetchData();
+    } catch (err) {
+      setActionMessage(
+        err instanceof Error ? err.message : "Workflow action failed."
+      );
+    } finally {
+      setBusyOrderId(null);
     }
   };
 
@@ -208,13 +275,73 @@ function WorkOrdersPage() {
     });
   };
 
+  const renderWorkflowAction = (order: WorkOrder) => {
+    const busy = busyOrderId === order.id;
+
+    if (busy) {
+      return <span>Updating...</span>;
+    }
+
+    switch (order.status) {
+      case "OPEN":
+        return (
+          <button
+            type="button"
+            className="wo-secondary-button"
+            onClick={() => void handleWorkflowAction(order, "assign")}
+          >
+            Assign
+          </button>
+        );
+
+      case "ASSIGNED":
+        return (
+          <button
+            type="button"
+            className="wo-primary-button"
+            onClick={() => void handleWorkflowAction(order, "start")}
+          >
+            Start Repair
+          </button>
+        );
+
+      case "IN_PROGRESS":
+        return (
+          <button
+            type="button"
+            className="wo-primary-button"
+            onClick={() => void handleWorkflowAction(order, "resolve")}
+          >
+            Resolve
+          </button>
+        );
+
+      case "RESOLVED":
+        return (
+          <button
+            type="button"
+            className="wo-primary-button"
+            onClick={() => void handleWorkflowAction(order, "close")}
+          >
+            Close
+          </button>
+        );
+
+      case "CLOSED":
+        return <span>Completed</span>;
+
+      default:
+        return <span>—</span>;
+    }
+  };
+
   return (
     <div className="workorders-page">
       <div className="workorders-header">
         <div>
           <div className="workorders-eyebrow">MAINTENANCE MANAGEMENT</div>
-        <p>Track, assign, and manage industrial maintenance work orders.</p>
-          <p>Manage breakdown reports, repair assignments and work progress.</p>
+          <h1>Work Order Management</h1>
+          <p>Track, assign, and manage industrial maintenance work orders.</p>
         </div>
 
         <button
@@ -282,10 +409,23 @@ function WorkOrdersPage() {
             className="wo-icon-button"
             onClick={() => void fetchData()}
             title="Refresh work orders"
+            disabled={loading}
           >
             <RefreshCw size={17} />
           </button>
         </div>
+
+        {actionMessage && (
+          <div className="wo-message">
+            <span>{actionMessage}</span>
+            <button
+              type="button"
+              onClick={() => setActionMessage("")}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <div className="wo-toolbar">
           <div className="wo-search">
@@ -341,6 +481,7 @@ function WorkOrdersPage() {
                   <th>Status</th>
                   <th>Assigned Engineer</th>
                   <th>Reported</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
 
@@ -352,30 +493,42 @@ function WorkOrdersPage() {
                         {order.workOrderNumber}
                       </strong>
                     </td>
+
                     <td>
                       <span className="wo-issue-title">{order.title}</span>
                       <small>{order.reportedBy}</small>
                     </td>
+
                     <td>
                       <strong>{order.machineCode}</strong>
                     </td>
+
                     <td>
-                      <span className={`wo-priority ${order.priority?.toLowerCase()}`}>
+                      <span
+                        className={`wo-priority ${order.priority?.toLowerCase()}`}
+                      >
                         {order.priority}
                       </span>
                     </td>
+
                     <td>
-                      <span className={`wo-status ${order.status?.toLowerCase()}`}>
+                      <span
+                        className={`wo-status ${order.status?.toLowerCase()}`}
+                      >
                         {order.status?.replace("_", " ")}
                       </span>
                     </td>
+
                     <td>{order.assignedEngineer || "Unassigned"}</td>
+
                     <td>
                       <span className="wo-date">
                         <Clock3 size={14} />
                         {formatDate(order.reportedAt)}
                       </span>
                     </td>
+
+                    <td>{renderWorkflowAction(order)}</td>
                   </tr>
                 ))}
               </tbody>
