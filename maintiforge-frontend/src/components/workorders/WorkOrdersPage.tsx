@@ -18,6 +18,11 @@ import {
   Clock3,
   CheckCircle2,
   Wrench,
+  Eye,
+  CalendarDays,
+  User,
+  FileText,
+  Cpu,
 } from "lucide-react";
 
 import "./WorkOrdersPage.css";
@@ -44,9 +49,14 @@ interface WorkOrder {
   status: Status;
   reportedBy: string;
   assignedEngineer?: string;
+  resolutionNotes?: string;
   machineId: number;
   machineCode: string;
   reportedAt: string;
+  assignedAt?: string;
+  startedAt?: string;
+  resolvedAt?: string;
+  closedAt?: string;
 }
 
 interface WorkOrderForm {
@@ -79,6 +89,7 @@ function WorkOrdersPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [showForm, setShowForm] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<WorkOrder | null>(null);
   const [formData, setFormData] = useState<WorkOrderForm>(initialForm);
 
   const fetchData = useCallback(async () => {
@@ -108,6 +119,13 @@ function WorkOrdersPage() {
 
       setWorkOrders(ordersData);
       setMachines(machinesData);
+
+      setSelectedOrder((previous) => {
+        if (!previous) return null;
+        return ordersData.find(
+          (order: WorkOrder) => order.id === previous.id
+        ) || null;
+      });
     } catch (err) {
       setError(
         err instanceof Error
@@ -212,7 +230,6 @@ function WorkOrdersPage() {
     }
   };
 
-  // Handles the work order lifecycle actions.
   const handleWorkflowAction = async (
     order: WorkOrder,
     action: "assign" | "start" | "resolve" | "close"
@@ -223,7 +240,6 @@ function WorkOrdersPage() {
 
     if (action === "assign") {
       const engineer = window.prompt("Enter maintenance engineer name:");
-
       if (!engineer?.trim()) return;
 
       url += `?engineerName=${encodeURIComponent(engineer.trim())}`;
@@ -231,18 +247,22 @@ function WorkOrdersPage() {
 
     if (action === "resolve") {
       const notes = window.prompt("Enter repair and resolution notes:");
-
       if (!notes?.trim()) return;
 
       url += `?resolutionNotes=${encodeURIComponent(notes.trim())}`;
     }
 
+    if (
+      action === "close" &&
+      !window.confirm("Are you sure you want to close this work order?")
+    ) {
+      return;
+    }
+
     setBusyOrderId(order.id);
 
     try {
-      const response = await fetch(url, {
-        method: "PATCH",
-      });
+      const response = await fetch(url, { method: "PATCH" });
 
       if (!response.ok) {
         const message = await response.text();
@@ -263,8 +283,8 @@ function WorkOrdersPage() {
     }
   };
 
-  const formatDate = (date: string) => {
-    if (!date) return "—";
+  const formatDate = (date?: string) => {
+    if (!date) return "Not yet completed";
 
     return new Date(date).toLocaleString("en-IN", {
       day: "2-digit",
@@ -276,9 +296,7 @@ function WorkOrdersPage() {
   };
 
   const renderWorkflowAction = (order: WorkOrder) => {
-    const busy = busyOrderId === order.id;
-
-    if (busy) {
+    if (busyOrderId === order.id) {
       return <span>Updating...</span>;
     }
 
@@ -334,6 +352,20 @@ function WorkOrdersPage() {
         return <span>—</span>;
     }
   };
+
+  const detailRow = (
+    icon: React.ReactNode,
+    label: string,
+    value: string
+  ) => (
+    <div style={styles.detailRow}>
+      <div style={styles.detailIcon}>{icon}</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={styles.detailLabel}>{label}</div>
+        <div style={styles.detailValue}>{value || "Not available"}</div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="workorders-page">
@@ -499,22 +531,16 @@ function WorkOrdersPage() {
                       <small>{order.reportedBy}</small>
                     </td>
 
-                    <td>
-                      <strong>{order.machineCode}</strong>
-                    </td>
+                    <td><strong>{order.machineCode}</strong></td>
 
                     <td>
-                      <span
-                        className={`wo-priority ${order.priority?.toLowerCase()}`}
-                      >
+                      <span className={`wo-priority ${order.priority?.toLowerCase()}`}>
                         {order.priority}
                       </span>
                     </td>
 
                     <td>
-                      <span
-                        className={`wo-status ${order.status?.toLowerCase()}`}
-                      >
+                      <span className={`wo-status ${order.status?.toLowerCase()}`}>
                         {order.status?.replace("_", " ")}
                       </span>
                     </td>
@@ -528,7 +554,20 @@ function WorkOrdersPage() {
                       </span>
                     </td>
 
-                    <td>{renderWorkflowAction(order)}</td>
+                    <td>
+                      <div style={styles.actionGroup}>
+                        <button
+                          type="button"
+                          className="wo-secondary-button"
+                          onClick={() => setSelectedOrder(order)}
+                          title="View work order details"
+                        >
+                          <Eye size={15} />
+                          Details
+                        </button>
+                        {renderWorkflowAction(order)}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -536,6 +575,129 @@ function WorkOrdersPage() {
           </div>
         )}
       </section>
+
+      {selectedOrder && (
+        <div
+          style={styles.backdrop}
+          onClick={() => setSelectedOrder(null)}
+        >
+          <div
+            style={styles.modal}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div style={styles.modalHeader}>
+              <div>
+                <div className="workorders-eyebrow">WORK ORDER DETAILS</div>
+                <h2 style={{ margin: "8px 0" }}>
+                  {selectedOrder.workOrderNumber}
+                </h2>
+                <span
+                  className={`wo-status ${selectedOrder.status.toLowerCase()}`}
+                >
+                  {selectedOrder.status.replace("_", " ")}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className="wo-icon-button"
+                onClick={() => setSelectedOrder(null)}
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <div style={styles.detailContent}>
+              <h3 style={styles.sectionTitle}>Issue Information</h3>
+
+              {detailRow(
+                <FileText size={18} />,
+                "Issue Title",
+                selectedOrder.title
+              )}
+
+              {detailRow(
+                <ClipboardList size={18} />,
+                "Description",
+                selectedOrder.description
+              )}
+
+              {detailRow(
+                <Cpu size={18} />,
+                "Machine",
+                `${selectedOrder.machineCode} (ID: ${selectedOrder.machineId})`
+              )}
+
+              {detailRow(
+                <AlertCircle size={18} />,
+                "Priority",
+                selectedOrder.priority
+              )}
+
+              {detailRow(
+                <User size={18} />,
+                "Reported By",
+                selectedOrder.reportedBy
+              )}
+
+              {detailRow(
+                <Wrench size={18} />,
+                "Assigned Engineer",
+                selectedOrder.assignedEngineer || "Not assigned"
+              )}
+
+              <h3 style={styles.sectionTitle}>Workflow Timeline</h3>
+
+              {detailRow(
+                <CalendarDays size={18} />,
+                "Reported At",
+                formatDate(selectedOrder.reportedAt)
+              )}
+
+              {detailRow(
+                <CalendarDays size={18} />,
+                "Assigned At",
+                formatDate(selectedOrder.assignedAt)
+              )}
+
+              {detailRow(
+                <CalendarDays size={18} />,
+                "Repair Started At",
+                formatDate(selectedOrder.startedAt)
+              )}
+
+              {detailRow(
+                <CalendarDays size={18} />,
+                "Resolved At",
+                formatDate(selectedOrder.resolvedAt)
+              )}
+
+              {detailRow(
+                <CheckCircle2 size={18} />,
+                "Closed At",
+                formatDate(selectedOrder.closedAt)
+              )}
+
+              <h3 style={styles.sectionTitle}>Resolution Notes</h3>
+
+              <div style={styles.notesBox}>
+                {selectedOrder.resolutionNotes ||
+                  "No resolution notes have been recorded yet."}
+              </div>
+            </div>
+
+            <div style={styles.modalFooter}>
+              <button
+                type="button"
+                className="wo-secondary-button"
+                onClick={() => setSelectedOrder(null)}
+              >
+                Close Details
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showForm && (
         <div className="wo-modal-backdrop">
@@ -669,5 +831,84 @@ function WorkOrdersPage() {
     </div>
   );
 }
+
+const styles: Record<string, React.CSSProperties> = {
+  backdrop: {
+    position: "fixed",
+    inset: 0,
+    zIndex: 1000,
+    background: "rgba(10, 18, 32, 0.58)",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: "20px",
+  },
+  modal: {
+    width: "100%",
+    maxWidth: "680px",
+    maxHeight: "88vh",
+    overflowY: "auto",
+    background: "var(--surface)",
+    color: "var(--text-primary)",
+    borderRadius: "20px",
+    boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
+  },
+  modalHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    padding: "24px",
+    borderBottom: "1px solid var(--shadow-dark)",
+  },
+  detailContent: {
+    padding: "24px",
+  },
+  sectionTitle: {
+    fontSize: "15px",
+    margin: "20px 0 14px",
+    fontWeight: 700,
+  },
+  detailRow: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: "14px",
+    padding: "13px 0",
+    borderBottom: "1px solid var(--shadow-dark)",
+  },
+  detailIcon: {
+    color: "var(--accent)",
+    paddingTop: "2px",
+  },
+  detailLabel: {
+    fontSize: "12px",
+    color: "var(--text-secondary)",
+    marginBottom: "5px",
+  },
+  detailValue: {
+    fontSize: "14px",
+    lineHeight: 1.5,
+    overflowWrap: "anywhere",
+  },
+  notesBox: {
+    padding: "16px",
+    borderRadius: "12px",
+    background: "var(--surface-secondary)",
+    boxShadow: "var(--shadow-inset)",
+    fontSize: "14px",
+    lineHeight: 1.6,
+  },
+  modalFooter: {
+    padding: "16px 24px",
+    display: "flex",
+    justifyContent: "flex-end",
+    borderTop: "1px solid var(--shadow-dark)",
+  },
+  actionGroup: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "7px",
+    alignItems: "flex-start",
+  },
+};
 
 export default WorkOrdersPage;
