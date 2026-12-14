@@ -9,6 +9,7 @@ import Sidebar, {
 import Topbar from "./components/layout/Topbar";
 import MachinesPage from "./components/machines/MachinesPage";
 import WorkOrdersPage from "./components/workorders/WorkOrdersPage";
+import MaintenancePage from "./components/maintenance/MaintenancePage";
 
 import DashboardStats from "./components/dashboard/DashboardStats";
 import MachineStatus from "./components/dashboard/MachineStatus";
@@ -58,6 +59,9 @@ function App() {
 
       case "Work Orders":
         return <WorkOrdersPage />;
+
+      case "Maintenance":
+        return <MaintenancePage />;
 
       default:
         return (
