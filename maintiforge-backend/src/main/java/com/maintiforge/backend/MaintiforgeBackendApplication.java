@@ -8,6 +8,7 @@ public class MaintiforgeBackendApplication {
 
 	public static void main(String[] args) {
 		SpringApplication.run(MaintiforgeBackendApplication.class, args);
+		System.out.println("This is Industrial MantiForage.");
 	}
 
 }
