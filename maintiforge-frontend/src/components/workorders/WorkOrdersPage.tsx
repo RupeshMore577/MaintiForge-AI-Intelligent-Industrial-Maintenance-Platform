@@ -6,6 +6,7 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
+  type ReactNode,
 } from "react";
 
 import {
@@ -25,10 +26,10 @@ import {
   Cpu,
 } from "lucide-react";
 
-import "./WorkOrdersPage.css";
+import { api, authApi } from "../../services/api";
+import { canPerform } from "../../utils/permissions";
 
-const WORK_ORDERS_API = "http://localhost:8080/api/work-orders";
-const MACHINES_API = "http://localhost:8080/api/machines";
+import "./WorkOrdersPage.css";
 
 type Priority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 type Status = "OPEN" | "ASSIGNED" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
@@ -76,6 +77,29 @@ const initialForm: WorkOrderForm = {
 };
 
 function WorkOrdersPage() {
+  const user = authApi.getUser();
+  const role = user?.role;
+
+  const canCreate = role
+    ? canPerform(role, "CREATE_WORK_ORDER")
+    : false;
+
+  const canAssign = role
+    ? canPerform(role, "ASSIGN_WORK_ORDER")
+    : false;
+
+  const canStart = role
+    ? canPerform(role, "START_WORK_ORDER")
+    : false;
+
+  const canResolve = role
+    ? canPerform(role, "RESOLVE_WORK_ORDER")
+    : false;
+
+  const canClose = role
+    ? canPerform(role, "CLOSE_WORK_ORDER")
+    : false;
+
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [machines, setMachines] = useState<Machine[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,21 +121,10 @@ function WorkOrdersPage() {
     setError("");
 
     try {
-      const [ordersResponse, machinesResponse] = await Promise.all([
-        fetch(WORK_ORDERS_API),
-        fetch(MACHINES_API),
+      const [ordersData, machinesData] = await Promise.all([
+        api.get<WorkOrder[]>("/work-orders"),
+        api.get<Machine[]>("/machines"),
       ]);
-
-      if (!ordersResponse.ok) {
-        throw new Error("Unable to load work orders.");
-      }
-
-      if (!machinesResponse.ok) {
-        throw new Error("Unable to load machines.");
-      }
-
-      const ordersData = await ordersResponse.json();
-      const machinesData = await machinesResponse.json();
 
       if (!Array.isArray(ordersData) || !Array.isArray(machinesData)) {
         throw new Error("The backend returned an unexpected response.");
@@ -122,9 +135,10 @@ function WorkOrdersPage() {
 
       setSelectedOrder((previous) => {
         if (!previous) return null;
-        return ordersData.find(
-          (order: WorkOrder) => order.id === previous.id
-        ) || null;
+
+        return (
+          ordersData.find((order) => order.id === previous.id) || null
+        );
       });
     } catch (err) {
       setError(
@@ -175,7 +189,9 @@ function WorkOrdersPage() {
   );
 
   const handleFormChange = (
-    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    event: ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >
   ) => {
     const { name, value } = event.target;
 
@@ -189,6 +205,9 @@ function WorkOrdersPage() {
     event: FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
+
+    if (!canCreate) return;
+
     setFormError("");
 
     if (!formData.machineId) {
@@ -199,25 +218,15 @@ function WorkOrdersPage() {
     setSaving(true);
 
     try {
-      const response = await fetch(WORK_ORDERS_API, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          ...formData,
-          machineId: Number(formData.machineId),
-        }),
+      await api.post<WorkOrder>("/work-orders", {
+        ...formData,
+        machineId: Number(formData.machineId),
       });
-
-      if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || "Failed to create work order.");
-      }
 
       setFormData(initialForm);
       setShowForm(false);
       setActionMessage("Work order created successfully.");
+
       await fetchData();
     } catch (err) {
       setFormError(
@@ -234,22 +243,32 @@ function WorkOrdersPage() {
     order: WorkOrder,
     action: "assign" | "start" | "resolve" | "close"
   ) => {
+    const permitted =
+      (action === "assign" && canAssign) ||
+      (action === "start" && canStart) ||
+      (action === "resolve" && canResolve) ||
+      (action === "close" && canClose);
+
+    if (!permitted) return;
+
     setActionMessage("");
 
-    let url = `${WORK_ORDERS_API}/${order.id}/${action}`;
+    let endpoint = `/work-orders/${order.id}/${action}`;
 
     if (action === "assign") {
       const engineer = window.prompt("Enter maintenance engineer name:");
+
       if (!engineer?.trim()) return;
 
-      url += `?engineerName=${encodeURIComponent(engineer.trim())}`;
+      endpoint += `?engineerName=${encodeURIComponent(engineer.trim())}`;
     }
 
     if (action === "resolve") {
       const notes = window.prompt("Enter repair and resolution notes:");
+
       if (!notes?.trim()) return;
 
-      url += `?resolutionNotes=${encodeURIComponent(notes.trim())}`;
+      endpoint += `?resolutionNotes=${encodeURIComponent(notes.trim())}`;
     }
 
     if (
@@ -262,12 +281,7 @@ function WorkOrdersPage() {
     setBusyOrderId(order.id);
 
     try {
-      const response = await fetch(url, { method: "PATCH" });
-
-      if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || `Unable to ${action} work order.`);
-      }
+      await api.patch<void>(endpoint);
 
       setActionMessage(
         `Work order ${order.workOrderNumber} updated successfully.`
@@ -302,7 +316,7 @@ function WorkOrdersPage() {
 
     switch (order.status) {
       case "OPEN":
-        return (
+        return canAssign ? (
           <button
             type="button"
             className="wo-secondary-button"
@@ -310,10 +324,12 @@ function WorkOrdersPage() {
           >
             Assign
           </button>
+        ) : (
+          <span>Awaiting assignment</span>
         );
 
       case "ASSIGNED":
-        return (
+        return canStart ? (
           <button
             type="button"
             className="wo-primary-button"
@@ -321,10 +337,12 @@ function WorkOrdersPage() {
           >
             Start Repair
           </button>
+        ) : (
+          <span>Assigned</span>
         );
 
       case "IN_PROGRESS":
-        return (
+        return canResolve ? (
           <button
             type="button"
             className="wo-primary-button"
@@ -332,10 +350,12 @@ function WorkOrdersPage() {
           >
             Resolve
           </button>
+        ) : (
+          <span>In Progress</span>
         );
 
       case "RESOLVED":
-        return (
+        return canClose ? (
           <button
             type="button"
             className="wo-primary-button"
@@ -343,6 +363,8 @@ function WorkOrdersPage() {
           >
             Close
           </button>
+        ) : (
+          <span>Awaiting closure</span>
         );
 
       case "CLOSED":
@@ -354,7 +376,7 @@ function WorkOrdersPage() {
   };
 
   const detailRow = (
-    icon: React.ReactNode,
+    icon: ReactNode,
     label: string,
     value: string
   ) => (
@@ -376,16 +398,19 @@ function WorkOrdersPage() {
           <p>Track, assign, and manage industrial maintenance work orders.</p>
         </div>
 
-        <button
-          className="wo-primary-button"
-          onClick={() => {
-            setFormError("");
-            setShowForm(true);
-          }}
-        >
-          <Plus size={18} />
-          Create Work Order
-        </button>
+        {canCreate && (
+          <button
+            className="wo-primary-button"
+            type="button"
+            onClick={() => {
+              setFormError("");
+              setShowForm(true);
+            }}
+          >
+            <Plus size={18} />
+            Create Work Order
+          </button>
+        )}
       </div>
 
       <div className="wo-stats-grid">
@@ -439,6 +464,7 @@ function WorkOrdersPage() {
 
           <button
             className="wo-icon-button"
+            type="button"
             onClick={() => void fetchData()}
             title="Refresh work orders"
             disabled={loading}
@@ -493,13 +519,19 @@ function WorkOrdersPage() {
           <div className="wo-message wo-error">
             <AlertCircle size={20} />
             <span>{error}</span>
-            <button onClick={() => void fetchData()}>Retry</button>
+            <button type="button" onClick={() => void fetchData()}>
+              Retry
+            </button>
           </div>
         ) : filteredOrders.length === 0 ? (
           <div className="wo-message">
             <ClipboardList size={26} />
             <strong>No work orders found</strong>
-            <span>Create a work order or adjust your search filters.</span>
+            <span>
+              {canCreate
+                ? "Create a work order or adjust your search filters."
+                : "Adjust your search filters."}
+            </span>
           </div>
         ) : (
           <div className="wo-table-wrapper">
@@ -531,16 +563,22 @@ function WorkOrdersPage() {
                       <small>{order.reportedBy}</small>
                     </td>
 
-                    <td><strong>{order.machineCode}</strong></td>
+                    <td>
+                      <strong>{order.machineCode}</strong>
+                    </td>
 
                     <td>
-                      <span className={`wo-priority ${order.priority?.toLowerCase()}`}>
+                      <span
+                        className={`wo-priority ${order.priority?.toLowerCase()}`}
+                      >
                         {order.priority}
                       </span>
                     </td>
 
                     <td>
-                      <span className={`wo-status ${order.status?.toLowerCase()}`}>
+                      <span
+                        className={`wo-status ${order.status?.toLowerCase()}`}
+                      >
                         {order.status?.replace("_", " ")}
                       </span>
                     </td>
@@ -565,6 +603,7 @@ function WorkOrdersPage() {
                           <Eye size={15} />
                           Details
                         </button>
+
                         {renderWorkflowAction(order)}
                       </div>
                     </td>
@@ -699,7 +738,7 @@ function WorkOrdersPage() {
         </div>
       )}
 
-      {showForm && (
+      {showForm && canCreate && (
         <div className="wo-modal-backdrop">
           <div className="wo-modal">
             <div className="wo-modal-header">

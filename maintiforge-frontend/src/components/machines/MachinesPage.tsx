@@ -10,11 +10,14 @@ import {
   AlertCircle,
   X,
   Pencil,
+  Trash2,
 } from "lucide-react";
+
+import { api, authApi } from "../../services/api";
+import { canPerform } from "../../utils/permissions";
 
 import "./MachinesPage.css";
 
-// Machine data received from the Spring Boot backend.
 interface Machine {
   id: number;
   machineCode: string;
@@ -26,7 +29,6 @@ interface Machine {
   createdAt: string;
 }
 
-// Data entered in the Add/Edit Machine form.
 interface MachineForm {
   machineCode: string;
   machineName: string;
@@ -35,7 +37,7 @@ interface MachineForm {
   location: string;
 }
 
-const API_URL = "http://localhost:8080/api/machines";
+const API_URL = "/machines";
 
 const initialForm: MachineForm = {
   machineCode: "",
@@ -46,6 +48,13 @@ const initialForm: MachineForm = {
 };
 
 function MachinesPage() {
+  const user = authApi.getUser();
+  const role = user?.role;
+
+  const canCreate = role ? canPerform(role, "CREATE_MACHINE") : false;
+  const canUpdate = role ? canPerform(role, "UPDATE_MACHINE") : false;
+  const canDelete = role ? canPerform(role, "DELETE_MACHINE") : false;
+
   const [machines, setMachines] = useState<Machine[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -57,22 +66,16 @@ function MachinesPage() {
 
   const [formData, setFormData] = useState<MachineForm>(initialForm);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  // Fetch all machines from the Spring Boot backend.
   const fetchMachines = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const response = await fetch(API_URL);
-
-      if (!response.ok) {
-        throw new Error(`Server returned ${response.status}`);
-      }
-
-      const data: Machine[] = await response.json();
+      const data = await api.get<Machine[]>(API_URL);
 
       if (!Array.isArray(data)) {
         throw new Error("Invalid machine data received from server.");
@@ -81,31 +84,27 @@ function MachinesPage() {
       setMachines(data);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load machines."
+        err instanceof Error ? err.message : "Unable to load machines."
       );
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Load machines when this page first opens.
   useEffect(() => {
     void fetchMachines();
   }, [fetchMachines]);
 
-  // Reset the form and close it.
   const resetForm = () => {
     setShowForm(false);
     setEditingMachineId(null);
     setFormData({ ...initialForm });
     setFormError("");
-    setSaving(false);
   };
 
-  // Open a fresh form for registering a machine.
   const handleAddMachine = () => {
+    if (!canCreate) return;
+
     setEditingMachineId(null);
     setFormData({ ...initialForm });
     setFormError("");
@@ -113,7 +112,6 @@ function MachinesPage() {
     setShowForm(true);
   };
 
-  // Update form values when the user types.
   const handleFormChange = (event: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
 
@@ -123,8 +121,9 @@ function MachinesPage() {
     }));
   };
 
-  // Open the form with the selected machine's existing details.
   const handleEditClick = (machine: Machine) => {
+    if (!canUpdate) return;
+
     setEditingMachineId(machine.id);
 
     setFormData({
@@ -140,58 +139,40 @@ function MachinesPage() {
     setShowForm(true);
   };
 
-  // Register a new machine or update an existing machine.
   const handleSaveMachine = async (
     event: FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
-    if (saving) {
-      return;
-    }
+    if (saving) return;
 
     const isEditing = editingMachineId !== null;
+
+    if (isEditing && !canUpdate) return;
+    if (!isEditing && !canCreate) return;
 
     try {
       setSaving(true);
       setFormError("");
       setSuccessMessage("");
 
-      const url = isEditing
-        ? `${API_URL}/${editingMachineId}`
-        : API_URL;
+      const payload = {
+        machineCode: formData.machineCode.trim(),
+        machineName: formData.machineName.trim(),
+        manufacturer: formData.manufacturer.trim(),
+        modelNumber: formData.modelNumber.trim(),
+        location: formData.location.trim(),
+      };
 
-      const response = await fetch(url, {
-        method: isEditing ? "PUT" : "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          machineCode: formData.machineCode.trim(),
-          machineName: formData.machineName.trim(),
-          manufacturer: formData.manufacturer.trim(),
-          modelNumber: formData.modelNumber.trim(),
-          location: formData.location.trim(),
-        }),
-      });
-
-      if (!response.ok) {
-        if (response.status === 409) {
-          throw new Error("This machine code already exists.");
-        }
-
-        if (response.status === 404) {
-          throw new Error("Machine not found. Refresh the registry.");
-        }
-
-        if (response.status === 400) {
-          throw new Error("Invalid machine details. Check the required fields.");
-        }
-
-        throw new Error(`Request failed with status ${response.status}`);
+      if (isEditing) {
+        await api.put<Machine>(
+          `${API_URL}/${editingMachineId}`,
+          payload
+        );
+      } else {
+        await api.post<Machine>(API_URL, payload);
       }
 
-      // Close and clear the form after a successful save.
       resetForm();
 
       setSuccessMessage(
@@ -200,20 +181,43 @@ function MachinesPage() {
           : "Machine registered successfully."
       );
 
-      // Refresh the machine registry from the database.
       await fetchMachines();
     } catch (err) {
       setFormError(
-        err instanceof Error
-          ? err.message
-          : "Unable to save machine."
+        err instanceof Error ? err.message : "Unable to save machine."
       );
     } finally {
       setSaving(false);
     }
   };
 
-  // Filter machines using the search input.
+  const handleDeleteMachine = async (machine: Machine) => {
+    if (!canDelete || deletingId !== null) return;
+
+    const confirmed = window.confirm(
+      `Delete machine ${machine.machineCode} - ${machine.machineName}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(machine.id);
+      setError("");
+      setSuccessMessage("");
+
+      await api.delete<void>(`${API_URL}/${machine.id}`);
+
+      setSuccessMessage("Machine deleted successfully.");
+      await fetchMachines();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to delete machine."
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const filteredMachines = machines.filter((machine) => {
     const searchableValues = [
       machine.machineCode,
@@ -230,8 +234,6 @@ function MachinesPage() {
 
   return (
     <section className="machines-page">
-
-      {/* Page heading and toolbar */}
       <div className="machines-toolbar">
         <div className="machines-page-description">
           <h2>Machine Registry</h2>
@@ -249,28 +251,27 @@ function MachinesPage() {
             Refresh
           </button>
 
-          <button
-            className="machine-add-button"
-            type="button"
-            onClick={handleAddMachine}
-          >
-            <Plus size={17} />
-            Add Machine
-          </button>
+          {canCreate && (
+            <button
+              className="machine-add-button"
+              type="button"
+              onClick={handleAddMachine}
+            >
+              <Plus size={17} />
+              Add Machine
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Success notification */}
       {successMessage && (
         <div className="machine-success-message">
           {successMessage}
         </div>
       )}
 
-      {/* Add/Edit machine form */}
       {showForm && (
         <div className="machine-form-card">
-
           <div className="machine-form-header">
             <div>
               <h2>
@@ -299,7 +300,6 @@ function MachinesPage() {
 
           <form onSubmit={handleSaveMachine}>
             <div className="machine-form-grid">
-
               <label>
                 Machine Code *
                 <input
@@ -362,10 +362,8 @@ function MachinesPage() {
                   maxLength={150}
                 />
               </label>
-
             </div>
 
-            {/* Form error */}
             {formError && (
               <div className="machine-form-error">
                 <AlertCircle size={17} />
@@ -373,7 +371,6 @@ function MachinesPage() {
               </div>
             )}
 
-            {/* Form buttons */}
             <div className="machine-form-actions">
               <button
                 type="button"
@@ -396,12 +393,10 @@ function MachinesPage() {
                     : "Register Machine"}
               </button>
             </div>
-
           </form>
         </div>
       )}
 
-      {/* Search */}
       <div className="machines-search">
         <Search size={18} />
 
@@ -413,7 +408,6 @@ function MachinesPage() {
         />
       </div>
 
-      {/* Registry heading */}
       <div className="machines-list-header">
         <div>
           <Factory size={19} />
@@ -423,7 +417,6 @@ function MachinesPage() {
         <span>{machines.length} Total</span>
       </div>
 
-      {/* Loading, error, empty and table states */}
       {loading ? (
         <div className="machines-message">
           Loading machines...
@@ -431,7 +424,6 @@ function MachinesPage() {
       ) : error ? (
         <div className="machines-message machines-error">
           <AlertCircle size={19} />
-
           <span>{error}</span>
 
           <button
@@ -445,12 +437,11 @@ function MachinesPage() {
         <div className="machines-message">
           {searchTerm.trim()
             ? "No machines match your search."
-            : "No machines found. Register your first machine."}
+            : "No machines found."}
         </div>
       ) : (
         <div className="machines-table-wrapper">
           <table className="machines-table">
-
             <thead>
               <tr>
                 <th>Machine</th>
@@ -458,14 +449,13 @@ function MachinesPage() {
                 <th>Manufacturer</th>
                 <th>Location</th>
                 <th>Status</th>
-                <th>Actions</th>
+                {(canUpdate || canDelete) && <th>Actions</th>}
               </tr>
             </thead>
 
             <tbody>
               {filteredMachines.map((machine) => (
                 <tr key={machine.id}>
-
                   <td>
                     <div className="machine-table-name">
                       <span className="machine-table-icon">
@@ -474,17 +464,13 @@ function MachinesPage() {
 
                       <div>
                         <strong>{machine.machineName}</strong>
-                        <small>
-                          {machine.modelNumber || "No model"}
-                        </small>
+                        <small>{machine.modelNumber || "No model"}</small>
                       </div>
                     </div>
                   </td>
 
                   <td>{machine.machineCode}</td>
-
                   <td>{machine.manufacturer || "—"}</td>
-
                   <td>{machine.location || "—"}</td>
 
                   <td>
@@ -495,25 +481,41 @@ function MachinesPage() {
                     </span>
                   </td>
 
-                  <td>
-                    <button
-                      type="button"
-                      className="machine-edit-button"
-                      onClick={() => handleEditClick(machine)}
-                    >
-                      <Pencil size={15} />
-                      Edit
-                    </button>
-                  </td>
+                  {(canUpdate || canDelete) && (
+                    <td>
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        {canUpdate && (
+                          <button
+                            type="button"
+                            className="machine-edit-button"
+                            onClick={() => handleEditClick(machine)}
+                          >
+                            <Pencil size={15} />
+                            Edit
+                          </button>
+                        )}
 
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="machine-edit-button"
+                            onClick={() => void handleDeleteMachine(machine)}
+                            disabled={deletingId === machine.id}
+                            title="Delete machine"
+                          >
+                            <Trash2 size={15} />
+                            {deletingId === machine.id ? "Deleting..." : "Delete"}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
-
           </table>
         </div>
       )}
-
     </section>
   );
 }

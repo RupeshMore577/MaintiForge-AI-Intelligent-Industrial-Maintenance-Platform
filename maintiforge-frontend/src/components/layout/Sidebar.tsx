@@ -10,7 +10,11 @@ import {
   ShieldCheck,
   Sun,
   Moon,
+  History,
+  LogOut,
 } from "lucide-react";
+
+import type { UserRole } from "../../services/api";
 
 import "./Sidebar.css";
 
@@ -21,6 +25,7 @@ export type Page =
   | "Machines"
   | "Work Orders"
   | "Maintenance"
+  | "Repair History"
   | "AI Assistant"
   | "Analytics"
   | "Settings";
@@ -30,15 +35,46 @@ interface SidebarProps {
   onThemeChange: (theme: Theme) => void;
   activePage: Page;
   onNavigate: (page: Page) => void;
+  role: UserRole;
+  onLogout: () => void;
 }
 
 const navigation = [
-  { label: "Dashboard" as Page, icon: LayoutDashboard },
-  { label: "Machines" as Page, icon: Factory },
-  { label: "Work Orders" as Page, icon: ClipboardList },
-  { label: "Maintenance" as Page, icon: Wrench },
-  { label: "AI Assistant" as Page, icon: BrainCircuit },
-  { label: "Analytics" as Page, icon: ChartNoAxesCombined },
+  {
+    label: "Dashboard" as Page,
+    icon: LayoutDashboard,
+    roles: ["OPERATOR", "MAINTENANCE_ENGINEER", "FACTORY_MANAGER"],
+  },
+  {
+    label: "Machines" as Page,
+    icon: Factory,
+    roles: ["OPERATOR", "MAINTENANCE_ENGINEER", "FACTORY_MANAGER"],
+  },
+  {
+    label: "Work Orders" as Page,
+    icon: ClipboardList,
+    roles: ["OPERATOR", "MAINTENANCE_ENGINEER", "FACTORY_MANAGER"],
+  },
+  {
+    label: "Maintenance" as Page,
+    icon: Wrench,
+    roles: ["MAINTENANCE_ENGINEER", "FACTORY_MANAGER"],
+  },
+  {
+    label: "Repair History" as Page,
+    icon: History,
+    roles: ["MAINTENANCE_ENGINEER", "FACTORY_MANAGER"],
+  },
+  {
+    label: "AI Assistant" as Page,
+    icon: BrainCircuit,
+    roles: ["MAINTENANCE_ENGINEER", "FACTORY_MANAGER"],
+  },
+  {
+    label: "Analytics" as Page,
+    icon: ChartNoAxesCombined,
+    roles: ["FACTORY_MANAGER"],
+  },
 ];
 
 function Sidebar({
@@ -46,7 +82,13 @@ function Sidebar({
   onThemeChange,
   activePage,
   onNavigate,
+  role,
+  onLogout,
 }: SidebarProps) {
+  const allowedNavigation = navigation.filter((item) =>
+    item.roles.includes(role)
+  );
+
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -64,7 +106,7 @@ function Sidebar({
         <span className="section-label">WORKSPACE</span>
 
         <nav className="sidebar-navigation">
-          {navigation.map((item) => {
+          {allowedNavigation.map((item) => {
             const Icon = item.icon;
 
             return (
@@ -100,6 +142,15 @@ function Sidebar({
         >
           <Settings size={19} strokeWidth={1.8} />
           <span>Settings</span>
+        </button>
+
+        <button
+          className="nav-item"
+          type="button"
+          onClick={onLogout}
+        >
+          <LogOut size={19} strokeWidth={1.8} />
+          <span>Logout</span>
         </button>
 
         <div className="theme-switcher">

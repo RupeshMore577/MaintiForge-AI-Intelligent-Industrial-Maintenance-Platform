@@ -12,10 +12,9 @@ import {
   X,
   ClipboardList,
 } from "lucide-react";
+import { api, authApi } from "../../services/api";
+import { canPerform } from "../../utils/permissions";
 import "./MaintenancePage.css";
-
-const API = "http://localhost:8080/api/maintenance";
-const MACHINES_API = "http://localhost:8080/api/machines";
 
 type MaintenanceType =
   | "PREVENTIVE"
@@ -70,6 +69,13 @@ const initialForm: MaintenanceForm = {
 };
 
 function MaintenancePage() {
+  const currentUser = authApi.getUser();
+ const role = currentUser?.role ?? "OPERATOR";
+
+  const canCreate = canPerform(role, "CREATE_MAINTENANCE");
+  const canComplete = canPerform(role, "COMPLETE_MAINTENANCE");
+  const canCancel = canPerform(role, "CANCEL_MAINTENANCE");
+
   const [records, setRecords] = useState<Maintenance[]>([]);
   const [machines, setMachines] = useState<Machine[]>([]);
   const [loading, setLoading] = useState(true);
@@ -91,21 +97,10 @@ function MaintenancePage() {
     setError("");
 
     try {
-      const [maintenanceResponse, machineResponse] = await Promise.all([
-        fetch(API),
-        fetch(MACHINES_API),
+      const [maintenanceData, machineData] = await Promise.all([
+        api.get<Maintenance[]>("/maintenance"),
+        api.get<Machine[]>("/machines"),
       ]);
-
-      if (!maintenanceResponse.ok) {
-        throw new Error("Unable to load maintenance schedules.");
-      }
-
-      if (!machineResponse.ok) {
-        throw new Error("Unable to load machines.");
-      }
-
-      const maintenanceData = await maintenanceResponse.json();
-      const machineData = await machineResponse.json();
 
       if (!Array.isArray(maintenanceData) || !Array.isArray(machineData)) {
         throw new Error("Unexpected response received from the backend.");
@@ -116,9 +111,7 @@ function MaintenancePage() {
 
       setSelectedRecord((previous) => {
         if (!previous) return null;
-        return maintenanceData.find(
-          (item: Maintenance) => item.id === previous.id
-        ) || null;
+        return maintenanceData.find((item) => item.id === previous.id) ?? null;
       });
     } catch (err) {
       setError(
@@ -133,14 +126,17 @@ function MaintenancePage() {
     void fetchData();
   }, [fetchData]);
 
-  const counts = useMemo(() => ({
-    total: records.length,
-    scheduled: records.filter((item) => item.status === "SCHEDULED").length,
-    overdue: records.filter(
-      (item) => item.status === "SCHEDULED" && item.overdue
-    ).length,
-    completed: records.filter((item) => item.status === "COMPLETED").length,
-  }), [records]);
+  const counts = useMemo(
+    () => ({
+      total: records.length,
+      scheduled: records.filter((item) => item.status === "SCHEDULED").length,
+      overdue: records.filter(
+        (item) => item.status === "SCHEDULED" && item.overdue
+      ).length,
+      completed: records.filter((item) => item.status === "COMPLETED").length,
+    }),
+    [records]
+  );
 
   const filteredRecords = useMemo(() => {
     return records.filter((item) => {
@@ -166,6 +162,11 @@ function MaintenancePage() {
     event.preventDefault();
     setFormError("");
 
+    if (!canCreate) {
+      setFormError("You do not have permission to create maintenance schedules.");
+      return;
+    }
+
     if (!form.machineId) {
       setFormError("Please select a machine.");
       return;
@@ -174,22 +175,15 @@ function MaintenancePage() {
     setSaving(true);
 
     try {
-      const response = await fetch(API, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          machineId: Number(form.machineId),
-          scheduledDate: form.scheduledDate.length === 16
+      await api.post<Maintenance>("/maintenance", {
+        ...form,
+        machineId: Number(form.machineId),
+        scheduledDate:
+          form.scheduledDate.length === 16
             ? `${form.scheduledDate}:00`
             : form.scheduledDate,
-          assignedEngineer: form.assignedEngineer.trim() || null,
-        }),
+        assignedEngineer: form.assignedEngineer.trim() || null,
       });
-
-      if (!response.ok) {
-        throw new Error(await response.text() || "Failed to create schedule.");
-      }
 
       setForm(initialForm);
       setShowForm(false);
@@ -208,34 +202,45 @@ function MaintenancePage() {
     item: Maintenance,
     action: "complete" | "cancel"
   ) => {
-    let url = `${API}/${item.id}/${action}`;
+    if (action === "complete" && !canComplete) {
+      setMessage("You do not have permission to complete maintenance.");
+      return;
+    }
+
+    if (action === "cancel" && !canCancel) {
+      setMessage("You do not have permission to cancel maintenance.");
+      return;
+    }
+
+    let endpoint = `/maintenance/${item.id}/${action}`;
 
     if (action === "complete") {
       const notes = window.prompt("Enter maintenance completion notes:");
       if (!notes?.trim()) return;
 
-      url += `?completionNotes=${encodeURIComponent(notes.trim())}`;
-    } else {
-      if (!window.confirm("Are you sure you want to cancel this schedule?")) {
-        return;
-      }
+      endpoint += `?completionNotes=${encodeURIComponent(notes.trim())}`;
+    } else if (
+      !window.confirm("Are you sure you want to cancel this schedule?")
+    ) {
+      return;
     }
 
     setBusyId(item.id);
     setMessage("");
 
     try {
-      const response = await fetch(url, { method: "PATCH" });
+      await api.patch<void>(endpoint);
 
-      if (!response.ok) {
-        throw new Error(await response.text() || `Unable to ${action} schedule.`);
-      }
+      setMessage(
+        action === "complete"
+          ? "Maintenance schedule completed successfully."
+          : "Maintenance schedule cancelled successfully."
+      );
 
-      setMessage(`Maintenance schedule ${action}d successfully.`);
       await fetchData();
     } catch (err) {
       setMessage(
-        err instanceof Error ? err.message : "Maintenance action failed."
+        err instanceof Error ? err.message : `Unable to ${action} schedule.`
       );
     } finally {
       setBusyId(null);
@@ -245,13 +250,22 @@ function MaintenancePage() {
   const formatDate = (value?: string) => {
     if (!value) return "—";
 
-    return new Date(value).toLocaleString("en-IN", {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+
+    return date.toLocaleString("en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
     });
+  };
+
+  const openCreateForm = () => {
+    setFormError("");
+    setForm(initialForm);
+    setShowForm(true);
   };
 
   return (
@@ -263,16 +277,15 @@ function MaintenancePage() {
           <p>Plan, schedule and monitor machine maintenance activities.</p>
         </div>
 
-        <button
-          className="maintenance-primary-button"
-          onClick={() => {
-            setFormError("");
-            setShowForm(true);
-          }}
-        >
-          <Plus size={18} />
-          Schedule Maintenance
-        </button>
+        {canCreate && (
+          <button
+            className="maintenance-primary-button"
+            onClick={openCreateForm}
+          >
+            <Plus size={18} />
+            Schedule Maintenance
+          </button>
+        )}
       </div>
 
       <div className="maintenance-stats">
@@ -330,7 +343,10 @@ function MaintenancePage() {
             disabled={loading}
             title="Refresh schedules"
           >
-            <RefreshCw size={17} />
+            <RefreshCw
+              size={17}
+              className={loading ? "maintenance-spin" : ""}
+            />
           </button>
         </div>
 
@@ -416,7 +432,11 @@ function MaintenancePage() {
                     <td>{item.assignedEngineer || "Unassigned"}</td>
                     <td>
                       <span
-                        className={`maintenance-status ${item.overdue && item.status === "SCHEDULED" ? "overdue" : item.status.toLowerCase()}`}
+                        className={`maintenance-status ${
+                          item.overdue && item.status === "SCHEDULED"
+                            ? "overdue"
+                            : item.status.toLowerCase()
+                        }`}
                       >
                         {item.overdue && item.status === "SCHEDULED"
                           ? "OVERDUE"
@@ -432,24 +452,26 @@ function MaintenancePage() {
                           View
                         </button>
 
-                        {item.status === "SCHEDULED" && (
-                          <>
-                            <button
-                              className="maintenance-primary-button small"
-                              disabled={busyId === item.id}
-                              onClick={() => void handleAction(item, "complete")}
-                            >
-                              Complete
-                            </button>
-                            <button
-                              className="maintenance-cancel-button"
-                              disabled={busyId === item.id}
-                              onClick={() => void handleAction(item, "cancel")}
-                            >
-                              Cancel
-                            </button>
-                          </>
+                        {item.status === "SCHEDULED" && canComplete && (
+                          <button
+                            className="maintenance-primary-button small"
+                            disabled={busyId === item.id}
+                            onClick={() => void handleAction(item, "complete")}
+                          >
+                            Complete
+                          </button>
                         )}
+
+                        {item.status === "SCHEDULED" && canCancel && (
+                          <button
+                            className="maintenance-cancel-button"
+                            disabled={busyId === item.id}
+                            onClick={() => void handleAction(item, "cancel")}
+                          >
+                            Cancel
+                          </button>
+                        )}
+
                         {busyId === item.id && <span>Updating...</span>}
                       </div>
                     </td>
@@ -462,16 +484,33 @@ function MaintenancePage() {
       </section>
 
       {selectedRecord && (
-        <div className="maintenance-backdrop" onClick={() => setSelectedRecord(null)}>
-          <div className="maintenance-modal" onClick={(event) => event.stopPropagation()}>
+        <div
+          className="maintenance-backdrop"
+          onClick={() => setSelectedRecord(null)}
+        >
+          <div
+            className="maintenance-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="maintenance-modal-header">
               <div>
                 <span className="maintenance-eyebrow">SCHEDULE DETAILS</span>
                 <h3>{selectedRecord.title}</h3>
-                <span className={`maintenance-status ${selectedRecord.status.toLowerCase()}`}>
-                  {selectedRecord.status}
+                <span
+                  className={`maintenance-status ${
+                    selectedRecord.overdue &&
+                    selectedRecord.status === "SCHEDULED"
+                      ? "overdue"
+                      : selectedRecord.status.toLowerCase()
+                  }`}
+                >
+                  {selectedRecord.overdue &&
+                  selectedRecord.status === "SCHEDULED"
+                    ? "OVERDUE"
+                    : selectedRecord.status}
                 </span>
               </div>
+
               <button
                 className="maintenance-icon-button"
                 onClick={() => setSelectedRecord(null)}
@@ -481,16 +520,52 @@ function MaintenancePage() {
             </div>
 
             <div className="maintenance-detail-list">
-              <div><span>Schedule ID</span><strong>MT-{String(selectedRecord.id).padStart(4, "0")}</strong></div>
-              <div><span>Description</span><strong>{selectedRecord.description}</strong></div>
-              <div><span>Machine</span><strong>{selectedRecord.machineCode} - {selectedRecord.machineName}</strong></div>
-              <div><span>Location</span><strong>{selectedRecord.location || "—"}</strong></div>
-              <div><span>Maintenance Type</span><strong>{selectedRecord.maintenanceType}</strong></div>
-              <div><span>Assigned Engineer</span><strong>{selectedRecord.assignedEngineer || "Unassigned"}</strong></div>
-              <div><span>Scheduled Date</span><strong>{formatDate(selectedRecord.scheduledDate)}</strong></div>
-              <div><span>Completed At</span><strong>{formatDate(selectedRecord.completedAt)}</strong></div>
-              <div><span>Created At</span><strong>{formatDate(selectedRecord.createdAt)}</strong></div>
-              <div><span>Completion Notes</span><strong>{selectedRecord.completionNotes || "No completion notes yet."}</strong></div>
+              <div>
+                <span>Schedule ID</span>
+                <strong>
+                  MT-{String(selectedRecord.id).padStart(4, "0")}
+                </strong>
+              </div>
+              <div>
+                <span>Description</span>
+                <strong>{selectedRecord.description}</strong>
+              </div>
+              <div>
+                <span>Machine</span>
+                <strong>
+                  {selectedRecord.machineCode} - {selectedRecord.machineName}
+                </strong>
+              </div>
+              <div>
+                <span>Location</span>
+                <strong>{selectedRecord.location || "—"}</strong>
+              </div>
+              <div>
+                <span>Maintenance Type</span>
+                <strong>{selectedRecord.maintenanceType}</strong>
+              </div>
+              <div>
+                <span>Assigned Engineer</span>
+                <strong>{selectedRecord.assignedEngineer || "Unassigned"}</strong>
+              </div>
+              <div>
+                <span>Scheduled Date</span>
+                <strong>{formatDate(selectedRecord.scheduledDate)}</strong>
+              </div>
+              <div>
+                <span>Completed At</span>
+                <strong>{formatDate(selectedRecord.completedAt)}</strong>
+              </div>
+              <div>
+                <span>Created At</span>
+                <strong>{formatDate(selectedRecord.createdAt)}</strong>
+              </div>
+              <div>
+                <span>Completion Notes</span>
+                <strong>
+                  {selectedRecord.completionNotes || "No completion notes yet."}
+                </strong>
+              </div>
             </div>
 
             <div className="maintenance-modal-footer">
@@ -505,14 +580,21 @@ function MaintenancePage() {
         </div>
       )}
 
-      {showForm && (
-        <div className="maintenance-backdrop" onClick={() => setShowForm(false)}>
-          <div className="maintenance-modal" onClick={(event) => event.stopPropagation()}>
+      {showForm && canCreate && (
+        <div
+          className="maintenance-backdrop"
+          onClick={() => setShowForm(false)}
+        >
+          <div
+            className="maintenance-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="maintenance-modal-header">
               <div>
                 <h3>Schedule Maintenance</h3>
                 <p>Create a preventive maintenance activity for a machine.</p>
               </div>
+
               <button
                 className="maintenance-icon-button"
                 onClick={() => setShowForm(false)}
@@ -527,7 +609,9 @@ function MaintenancePage() {
                 Maintenance Title
                 <input
                   value={form.title}
-                  onChange={(event) => setForm({ ...form, title: event.target.value })}
+                  onChange={(event) =>
+                    setForm({ ...form, title: event.target.value })
+                  }
                   placeholder="e.g. Monthly CNC inspection"
                   maxLength={150}
                   required
@@ -538,7 +622,9 @@ function MaintenancePage() {
                 Description
                 <textarea
                   value={form.description}
-                  onChange={(event) => setForm({ ...form, description: event.target.value })}
+                  onChange={(event) =>
+                    setForm({ ...form, description: event.target.value })
+                  }
                   placeholder="Describe the maintenance activity..."
                   rows={4}
                   maxLength={2000}
@@ -552,7 +638,10 @@ function MaintenancePage() {
                   <select
                     value={form.maintenanceType}
                     onChange={(event) =>
-                      setForm({ ...form, maintenanceType: event.target.value as MaintenanceType })
+                      setForm({
+                        ...form,
+                        maintenanceType: event.target.value as MaintenanceType,
+                      })
                     }
                   >
                     <option value="PREVENTIVE">Preventive</option>
@@ -567,7 +656,9 @@ function MaintenancePage() {
                   Machine
                   <select
                     value={form.machineId}
-                    onChange={(event) => setForm({ ...form, machineId: event.target.value })}
+                    onChange={(event) =>
+                      setForm({ ...form, machineId: event.target.value })
+                    }
                     required
                   >
                     <option value="">Select machine</option>
@@ -585,7 +676,9 @@ function MaintenancePage() {
                 <input
                   type="datetime-local"
                   value={form.scheduledDate}
-                  onChange={(event) => setForm({ ...form, scheduledDate: event.target.value })}
+                  onChange={(event) =>
+                    setForm({ ...form, scheduledDate: event.target.value })
+                  }
                   required
                 />
               </label>
@@ -594,7 +687,9 @@ function MaintenancePage() {
                 Assigned Engineer (optional)
                 <input
                   value={form.assignedEngineer}
-                  onChange={(event) => setForm({ ...form, assignedEngineer: event.target.value })}
+                  onChange={(event) =>
+                    setForm({ ...form, assignedEngineer: event.target.value })
+                  }
                   placeholder="Enter engineer name"
                   maxLength={100}
                 />
@@ -621,6 +716,7 @@ function MaintenancePage() {
                 >
                   Cancel
                 </button>
+
                 <button
                   type="submit"
                   className="maintenance-primary-button"

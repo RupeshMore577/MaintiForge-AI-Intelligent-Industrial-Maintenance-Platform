@@ -7,15 +7,21 @@ import Sidebar, {
 } from "./components/layout/Sidebar";
 
 import Topbar from "./components/layout/Topbar";
+import AuthPage from "./components/auth/AuthPage";
+
 import MachinesPage from "./components/machines/MachinesPage";
 import WorkOrdersPage from "./components/workorders/WorkOrdersPage";
 import MaintenancePage from "./components/maintenance/MaintenancePage";
+import RepairHistoryPage from "./components/repairhistory/RepairHistoryPage";
 
 import DashboardStats from "./components/dashboard/DashboardStats";
 import MachineStatus from "./components/dashboard/MachineStatus";
 import RecentWorkOrders from "./components/dashboard/RecentWorkOrders";
 import CriticalAlerts from "./components/dashboard/CriticalAlerts";
 import MaintenanceActivity from "./components/dashboard/MaintenanceActivity";
+
+import { authApi, type AuthUser } from "./services/api";
+import { canAccessPage } from "./utils/permissions";
 
 import "./App.css";
 
@@ -26,6 +32,10 @@ function App() {
       : "light";
   });
 
+  const [user, setUser] = useState<AuthUser | null>(() =>
+    authApi.isAuthenticated() ? authApi.getUser() : null
+  );
+
   const [activePage, setActivePage] = useState<Page>("Dashboard");
 
   useEffect(() => {
@@ -33,7 +43,37 @@ function App() {
     localStorage.setItem("maintiforge-theme", theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (user && !canAccessPage(user.role, activePage)) {
+      setActivePage("Dashboard");
+    }
+  }, [user, activePage]);
+
+  const handleAuthenticated = (authenticatedUser: AuthUser) => {
+    setUser(authenticatedUser);
+    setActivePage("Dashboard");
+  };
+
+  const handleLogout = () => {
+    authApi.logout();
+    setUser(null);
+    setActivePage("Dashboard");
+  };
+
+  if (!user) {
+    return <AuthPage onAuthenticated={handleAuthenticated} />;
+  }
+
   const renderPage = () => {
+    if (!canAccessPage(user.role, activePage)) {
+      return (
+        <section className="placeholder-page">
+          <h2>Access restricted</h2>
+          <p>You do not have permission to access this page.</p>
+        </section>
+      );
+    }
+
     switch (activePage) {
       case "Dashboard":
         return (
@@ -63,6 +103,9 @@ function App() {
       case "Maintenance":
         return <MaintenancePage />;
 
+      case "Repair History":
+        return <RepairHistoryPage />;
+
       default:
         return (
           <section className="placeholder-page">
@@ -82,7 +125,13 @@ function App() {
         theme={theme}
         onThemeChange={setTheme}
         activePage={activePage}
-        onNavigate={setActivePage}
+        onNavigate={(page) => {
+          if (canAccessPage(user.role, page)) {
+            setActivePage(page);
+          }
+        }}
+        role={user.role}
+        onLogout={handleLogout}
       />
 
       <main className="app-main">
@@ -91,16 +140,14 @@ function App() {
         <header className="page-header">
           <div>
             <span className="page-eyebrow">
-              INDUSTRIAL MANAGEMENT
+              INDUSTRIAL MANAGEMENT · {user.role.replaceAll("_", " ")}
             </span>
 
-            <h1 className="page-heading">
-              {activePage}
-            </h1>
+            <h1 className="page-heading">{activePage}</h1>
 
             <p className="page-subtitle">
               {activePage === "Dashboard"
-                ? "Welcome back. Here's your industrial overview."
+                ? `Welcome, ${user.fullName}. Here's your industrial overview.`
                 : `Manage your ${activePage.toLowerCase()} workspace.`}
             </p>
           </div>
