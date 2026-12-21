@@ -12,6 +12,7 @@ import {
   Moon,
   History,
   LogOut,
+  Users,
 } from "lucide-react";
 
 import type { UserRole } from "../../services/api";
@@ -28,6 +29,7 @@ export type Page =
   | "Repair History"
   | "AI Assistant"
   | "Analytics"
+  | "User Management"
   | "Settings";
 
 interface SidebarProps {
@@ -73,6 +75,11 @@ const navigation = [
   {
     label: "Analytics" as Page,
     icon: ChartNoAxesCombined,
+    roles: ["FACTORY_MANAGER"],
+  },
+  {
+    label: "User Management" as Page,
+    icon: Users,
     roles: ["FACTORY_MANAGER"],
   },
 ];

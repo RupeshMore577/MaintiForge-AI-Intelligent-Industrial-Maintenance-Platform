@@ -31,6 +31,7 @@ const pagePermissions: Record<Page, UserRole[]> = {
     "FACTORY_MANAGER",
   ],
   Analytics: ["FACTORY_MANAGER"],
+  "User Management": ["FACTORY_MANAGER"],
   Settings: [
     "OPERATOR",
     "MAINTENANCE_ENGINEER",
@@ -53,7 +54,8 @@ export type PermissionAction =
   | "CREATE_MAINTENANCE"
   | "COMPLETE_MAINTENANCE"
   | "CANCEL_MAINTENANCE"
-  | "VIEW_ANALYTICS";
+  | "VIEW_ANALYTICS"
+  | "MANAGE_USERS";
 
 const actionPermissions: Record<PermissionAction, UserRole[]> = {
   CREATE_MACHINE: ["FACTORY_MANAGER"],
@@ -82,6 +84,7 @@ const actionPermissions: Record<PermissionAction, UserRole[]> = {
   CANCEL_MAINTENANCE: ["FACTORY_MANAGER"],
 
   VIEW_ANALYTICS: ["FACTORY_MANAGER"],
+  MANAGE_USERS: ["FACTORY_MANAGER"],
 };
 
 export function canAccessPage(

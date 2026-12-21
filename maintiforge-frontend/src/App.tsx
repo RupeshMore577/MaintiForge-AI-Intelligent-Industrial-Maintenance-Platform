@@ -13,6 +13,7 @@ import MachinesPage from "./components/machines/MachinesPage";
 import WorkOrdersPage from "./components/workorders/WorkOrdersPage";
 import MaintenancePage from "./components/maintenance/MaintenancePage";
 import RepairHistoryPage from "./components/repairhistory/RepairHistoryPage";
+import UserManagementPage from "./components/admin/UserManagementPage";
 
 import DashboardStats from "./components/dashboard/DashboardStats";
 import MachineStatus from "./components/dashboard/MachineStatus";
@@ -105,6 +106,9 @@ function App() {
 
       case "Repair History":
         return <RepairHistoryPage />;
+
+      case "User Management":
+        return <UserManagementPage />;
 
       default:
         return (
