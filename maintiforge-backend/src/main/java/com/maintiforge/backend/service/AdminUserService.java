@@ -24,17 +24,14 @@ public class AdminUserService {
         this.userRepository = userRepository;
     }
 
-    // GET ALL USERS
     @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers() {
-
         return userRepository.findAll()
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
     }
 
-    // UPDATE USER ROLE
     public UserResponse updateUserRole(
             Long id,
             UserRole newRole,
@@ -44,11 +41,16 @@ public class AdminUserService {
 
         if (isCurrentAdmin(user, adminEmail)
                 && newRole != UserRole.FACTORY_MANAGER) {
-
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "You cannot remove your own administrator role"
             );
+        }
+
+        if (user.isEnabled()
+                && user.getRole() == UserRole.FACTORY_MANAGER
+                && newRole != UserRole.FACTORY_MANAGER) {
+            ensureAnotherActiveManagerExists();
         }
 
         user.setRole(newRole);
@@ -56,7 +58,6 @@ public class AdminUserService {
         return mapToResponse(userRepository.save(user));
     }
 
-    // ACTIVATE OR DEACTIVATE USER
     public UserResponse updateUserStatus(
             Long id,
             boolean enabled,
@@ -65,11 +66,16 @@ public class AdminUserService {
         User user = getUser(id);
 
         if (isCurrentAdmin(user, adminEmail) && !enabled) {
-
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "You cannot deactivate your own account"
             );
+        }
+
+        if (user.isEnabled()
+                && !enabled
+                && user.getRole() == UserRole.FACTORY_MANAGER) {
+            ensureAnotherActiveManagerExists();
         }
 
         user.setEnabled(enabled);
@@ -77,8 +83,22 @@ public class AdminUserService {
         return mapToResponse(userRepository.save(user));
     }
 
-    private User getUser(Long id) {
+    private void ensureAnotherActiveManagerExists() {
 
+        long activeManagers = userRepository.countByRoleAndEnabled(
+                UserRole.FACTORY_MANAGER,
+                true
+        );
+
+        if (activeManagers <= 1) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "At least one active Factory Manager must remain"
+            );
+        }
+    }
+
+    private User getUser(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
@@ -87,14 +107,12 @@ public class AdminUserService {
     }
 
     private boolean isCurrentAdmin(User user, String adminEmail) {
-
         return user.getEmail().equalsIgnoreCase(
                 adminEmail.trim().toLowerCase(Locale.ROOT)
         );
     }
 
     private UserResponse mapToResponse(User user) {
-
         return new UserResponse(
                 user.getId(),
                 user.getFullName(),
