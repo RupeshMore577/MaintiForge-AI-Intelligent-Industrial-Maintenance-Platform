@@ -26,6 +26,11 @@ const pagePermissions: Record<Page, UserRole[]> = {
     "MAINTENANCE_ENGINEER",
     "FACTORY_MANAGER",
   ],
+  Notifications: [
+    "OPERATOR",
+    "MAINTENANCE_ENGINEER",
+    "FACTORY_MANAGER",
+  ],
   "AI Assistant": [
     "MAINTENANCE_ENGINEER",
     "FACTORY_MANAGER",

@@ -1,4 +1,5 @@
 
+@import url("https://fonts.googleapis.com/css2?family=Righteous&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -30,7 +31,8 @@
   --radius-md: 18px;
   --radius-lg: 24px;
 
-  --font-main: "Inter", "Segoe UI", Arial, sans-serif;
+  --font-main: "Righteous", "Segoe UI", sans-serif;
+  --font-heading: "Righteous", "Segoe UI", sans-serif;
 }
 
 [data-theme="dark"] {
@@ -75,22 +77,44 @@ body {
   min-width: 320px;
   min-height: 100vh;
   font-family: var(--font-main);
+  font-weight: 400;
   color: var(--text-primary);
   background: var(--bg-primary);
-
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background 250ms ease, color 250ms ease;
+}
 
-  transition:
-    background 250ms ease,
-    color 250ms ease;
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+button,
+input,
+textarea,
+select,
+table,
+option {
+  font-family: var(--font-main);
 }
 
 button,
-input {
-  font: inherit;
+input,
+textarea,
+select {
+  font-size: inherit;
 }
 
 button {
   -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }

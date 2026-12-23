@@ -41,6 +41,12 @@ interface Machine {
   location: string;
 }
 
+interface Engineer {
+  id: number;
+  fullName: string;
+  email: string;
+}
+
 interface WorkOrder {
   id: number;
   workOrderNumber: string;
@@ -64,7 +70,6 @@ interface WorkOrderForm {
   title: string;
   description: string;
   priority: Priority;
-  reportedBy: string;
   machineId: string;
 }
 
@@ -72,7 +77,6 @@ const initialForm: WorkOrderForm = {
   title: "",
   description: "",
   priority: "MEDIUM",
-  reportedBy: "",
   machineId: "",
 };
 
@@ -102,6 +106,8 @@ function WorkOrdersPage() {
 
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [machines, setMachines] = useState<Machine[]>([]);
+  const [engineers, setEngineers] = useState<Engineer[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<number | null>(null);
@@ -116,22 +122,33 @@ function WorkOrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState<WorkOrder | null>(null);
   const [formData, setFormData] = useState<WorkOrderForm>(initialForm);
 
+  const [assigningOrderId, setAssigningOrderId] = useState<number | null>(null);
+  const [selectedEngineerId, setSelectedEngineerId] = useState("");
+
   const fetchData = useCallback(async () => {
     setLoading(true);
     setError("");
 
     try {
-      const [ordersData, machinesData] = await Promise.all([
+      const [ordersData, machinesData, engineersData] = await Promise.all([
         api.get<WorkOrder[]>("/work-orders"),
         api.get<Machine[]>("/machines"),
+        canAssign
+          ? api.get<Engineer[]>("/users/engineers")
+          : Promise.resolve([] as Engineer[]),
       ]);
 
-      if (!Array.isArray(ordersData) || !Array.isArray(machinesData)) {
+      if (
+        !Array.isArray(ordersData) ||
+        !Array.isArray(machinesData) ||
+        !Array.isArray(engineersData)
+      ) {
         throw new Error("The backend returned an unexpected response.");
       }
 
       setWorkOrders(ordersData);
       setMachines(machinesData);
+      setEngineers(engineersData);
 
       setSelectedOrder((previous) => {
         if (!previous) return null;
@@ -149,7 +166,7 @@ function WorkOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canAssign]);
 
   useEffect(() => {
     void fetchData();
@@ -219,7 +236,9 @@ function WorkOrdersPage() {
 
     try {
       await api.post<WorkOrder>("/work-orders", {
-        ...formData,
+        title: formData.title,
+        description: formData.description,
+        priority: formData.priority,
         machineId: Number(formData.machineId),
       });
 
@@ -256,11 +275,12 @@ function WorkOrdersPage() {
     let endpoint = `/work-orders/${order.id}/${action}`;
 
     if (action === "assign") {
-      const engineer = window.prompt("Enter maintenance engineer name:");
+      if (!selectedEngineerId) {
+        setActionMessage("Please select a maintenance engineer.");
+        return;
+      }
 
-      if (!engineer?.trim()) return;
-
-      endpoint += `?engineerName=${encodeURIComponent(engineer.trim())}`;
+      endpoint += `?engineerId=${encodeURIComponent(selectedEngineerId)}`;
     }
 
     if (action === "resolve") {
@@ -286,6 +306,9 @@ function WorkOrdersPage() {
       setActionMessage(
         `Work order ${order.workOrderNumber} updated successfully.`
       );
+
+      setAssigningOrderId(null);
+      setSelectedEngineerId("");
 
       await fetchData();
     } catch (err) {
@@ -316,16 +339,73 @@ function WorkOrdersPage() {
 
     switch (order.status) {
       case "OPEN":
-        return canAssign ? (
+        if (!canAssign) {
+          return <span>Awaiting assignment</span>;
+        }
+
+        if (assigningOrderId === order.id) {
+          return (
+            <div style={styles.assignmentGroup}>
+              <select
+                className="wo-filter"
+                aria-label="Select maintenance engineer"
+                value={selectedEngineerId}
+                onChange={(event) =>
+                  setSelectedEngineerId(event.target.value)
+                }
+              >
+                <option value="">Select engineer</option>
+                {engineers.map((engineer) => (
+                  <option key={engineer.id} value={engineer.id}>
+                    {engineer.fullName} ({engineer.email})
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                className="wo-primary-button"
+                disabled={!selectedEngineerId || engineers.length === 0}
+                onClick={() =>
+                  void handleWorkflowAction(order, "assign")
+                }
+              >
+                Confirm
+              </button>
+
+              <button
+                type="button"
+                className="wo-secondary-button"
+                onClick={() => {
+                  setAssigningOrderId(null);
+                  setSelectedEngineerId("");
+                  setActionMessage("");
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          );
+        }
+
+        return (
           <button
             type="button"
             className="wo-secondary-button"
-            onClick={() => void handleWorkflowAction(order, "assign")}
+            disabled={engineers.length === 0}
+            title={
+              engineers.length === 0
+                ? "No active maintenance engineers available"
+                : "Assign to a maintenance engineer"
+            }
+            onClick={() => {
+              setActionMessage("");
+              setSelectedEngineerId("");
+              setAssigningOrderId(order.id);
+            }}
           >
             Assign
           </button>
-        ) : (
-          <span>Awaiting assignment</span>
         );
 
       case "ASSIGNED":
@@ -818,16 +898,9 @@ function WorkOrdersPage() {
                 </label>
               </div>
 
-              <label>
-                Reported By
-                <input
-                  name="reportedBy"
-                  value={formData.reportedBy}
-                  onChange={handleFormChange}
-                  placeholder="Enter operator name"
-                  required
-                />
-              </label>
+              <p className="wo-form-hint">
+                Reported By: {user?.fullName || "Your authenticated account"}
+              </p>
 
               {machines.length === 0 && (
                 <p className="wo-form-hint">
@@ -947,6 +1020,12 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     gap: "7px",
     alignItems: "flex-start",
+  },
+  assignmentGroup: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "7px",
+    minWidth: "190px",
   },
 };
 

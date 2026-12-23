@@ -25,7 +25,6 @@ public class WorkOrderController {
         this.workOrderService = workOrderService;
     }
 
-    // Create work order - Operator or Factory Manager
     @PostMapping
     @PreAuthorize("hasAnyRole('OPERATOR', 'FACTORY_MANAGER')")
     public ResponseEntity<WorkOrderResponse> createWorkOrder(
@@ -36,7 +35,6 @@ public class WorkOrderController {
                 .body(workOrderService.createWorkOrder(request));
     }
 
-    // View all work orders - All roles
     @GetMapping
     @PreAuthorize("hasAnyRole('OPERATOR', 'MAINTENANCE_ENGINEER', 'FACTORY_MANAGER')")
     public ResponseEntity<List<WorkOrderResponse>> getAllWorkOrders() {
@@ -44,7 +42,6 @@ public class WorkOrderController {
         return ResponseEntity.ok(workOrderService.getAllWorkOrders());
     }
 
-    // View work order by ID - All roles
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('OPERATOR', 'MAINTENANCE_ENGINEER', 'FACTORY_MANAGER')")
     public ResponseEntity<WorkOrderResponse> getWorkOrderById(
@@ -53,18 +50,17 @@ public class WorkOrderController {
         return ResponseEntity.ok(workOrderService.getWorkOrderById(id));
     }
 
-    // Assign engineer - Factory Manager only
+    // Assign using a registered engineer's user ID.
     @PatchMapping("/{id}/assign")
     @PreAuthorize("hasRole('FACTORY_MANAGER')")
     public ResponseEntity<WorkOrderResponse> assignEngineer(
             @PathVariable Long id,
-            @RequestParam String engineerName) {
+            @RequestParam Long engineerId) {
 
         return ResponseEntity.ok(
-                workOrderService.assignEngineer(id, engineerName));
+                workOrderService.assignEngineer(id, engineerId));
     }
 
-    // Start repair - Maintenance Engineer only
     @PatchMapping("/{id}/start")
     @PreAuthorize("hasRole('MAINTENANCE_ENGINEER')")
     public ResponseEntity<WorkOrderResponse> startWorkOrder(
@@ -74,7 +70,6 @@ public class WorkOrderController {
                 workOrderService.startWorkOrder(id));
     }
 
-    // Resolve work order - Maintenance Engineer only
     @PatchMapping("/{id}/resolve")
     @PreAuthorize("hasRole('MAINTENANCE_ENGINEER')")
     public ResponseEntity<WorkOrderResponse> resolveWorkOrder(
@@ -85,7 +80,6 @@ public class WorkOrderController {
                 workOrderService.resolveWorkOrder(id, resolutionNotes));
     }
 
-    // Close work order - Factory Manager only
     @PatchMapping("/{id}/close")
     @PreAuthorize("hasRole('FACTORY_MANAGER')")
     public ResponseEntity<WorkOrderResponse> closeWorkOrder(

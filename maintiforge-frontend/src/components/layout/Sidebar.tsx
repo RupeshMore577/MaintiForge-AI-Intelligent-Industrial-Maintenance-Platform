@@ -27,6 +27,7 @@ export type Page =
   | "Work Orders"
   | "Maintenance"
   | "Repair History"
+  | "Notifications"
   | "AI Assistant"
   | "Analytics"
   | "User Management"

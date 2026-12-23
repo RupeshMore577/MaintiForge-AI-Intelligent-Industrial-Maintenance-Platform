@@ -33,11 +33,22 @@ public class WorkOrder {
     @Column(nullable = false, length = 20)
     private WorkOrderStatus status = WorkOrderStatus.OPEN;
 
+    // Existing display fields retained for compatibility.
     @Column(nullable = false, length = 100)
     private String reportedBy;
 
     @Column(length = 100)
     private String assignedEngineer;
+
+    // Actual registered users responsible for this work order.
+    // Nullable to support existing work-order records.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reported_by_user_id")
+    private User reportedByUser;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_engineer_user_id")
+    private User assignedEngineerUser;
 
     @Column(length = 2000)
     private String resolutionNotes;
@@ -129,6 +140,22 @@ public class WorkOrder {
 
     public void setAssignedEngineer(String assignedEngineer) {
         this.assignedEngineer = assignedEngineer;
+    }
+
+    public User getReportedByUser() {
+        return reportedByUser;
+    }
+
+    public void setReportedByUser(User reportedByUser) {
+        this.reportedByUser = reportedByUser;
+    }
+
+    public User getAssignedEngineerUser() {
+        return assignedEngineerUser;
+    }
+
+    public void setAssignedEngineerUser(User assignedEngineerUser) {
+        this.assignedEngineerUser = assignedEngineerUser;
     }
 
     public String getResolutionNotes() {

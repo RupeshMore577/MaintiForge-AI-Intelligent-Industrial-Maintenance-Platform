@@ -1,8 +1,19 @@
 
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw, Users, ShieldCheck, UserCheck, UserX } from "lucide-react";
+import {
+  RefreshCw,
+  Users,
+  ShieldCheck,
+  UserCheck,
+  UserX,
+} from "lucide-react";
 
-import { api, authApi, type AuthUser, type UserRole } from "../../services/api";
+import {
+  api,
+  authApi,
+  type AuthUser,
+  type UserRole,
+} from "../../services/api";
 
 const roles: UserRole[] = [
   "OPERATOR",
@@ -13,6 +24,36 @@ const roles: UserRole[] = [
 function formatRole(role: UserRole): string {
   return role.replaceAll("_", " ");
 }
+
+const cardStyle: React.CSSProperties = {
+  background: "var(--surface)",
+  boxShadow: "var(--shadow-raised)",
+  borderRadius: "var(--radius-md)",
+  padding: "20px",
+  minWidth: 0,
+  color: "var(--text-primary)",
+};
+
+const mutedStyle: React.CSSProperties = {
+  color: "var(--text-secondary)",
+};
+
+const raisedButtonStyle: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "8px",
+  padding: "10px 14px",
+  border: 0,
+  borderRadius: "var(--radius-sm)",
+  background: "var(--surface)",
+  boxShadow: "var(--shadow-raised)",
+  color: "var(--text-primary)",
+  fontFamily: "var(--font-main)",
+  fontSize: "12px",
+  fontWeight: 600,
+  cursor: "pointer",
+};
 
 function UserManagementPage() {
   const [users, setUsers] = useState<AuthUser[]>([]);
@@ -106,20 +147,30 @@ function UserManagementPage() {
     (user) => user.role === "FACTORY_MANAGER" && user.enabled
   ).length;
 
-  const cardStyle: React.CSSProperties = {
-    background: "var(--card-bg, var(--surface, #ffffff))",
-    border: "1px solid var(--border-color, #e5e7eb)",
-    borderRadius: "14px",
-    padding: "20px",
-    minWidth: 0,
-  };
+  const summaryCards = [
+    { title: "Total Users", value: users.length, icon: Users },
+    { title: "Active Users", value: activeCount, icon: UserCheck },
+    { title: "Inactive Users", value: inactiveCount, icon: UserX },
+    { title: "Active Managers", value: managerCount, icon: ShieldCheck },
+  ];
 
-  const mutedStyle: React.CSSProperties = {
-    color: "var(--text-muted, #777777)",
+  const selectStyle: React.CSSProperties = {
+    width: "100%",
+    minWidth: "170px",
+    padding: "9px 11px",
+    border: 0,
+    outline: "none",
+    borderRadius: "10px",
+    background: "var(--surface)",
+    boxShadow: "var(--shadow-inset)",
+    color: "var(--text-primary)",
+    fontFamily: "var(--font-main)",
+    fontSize: "11px",
+    cursor: "pointer",
   };
 
   return (
-    <section style={{ display: "grid", gap: "22px" }}>
+    <section style={{ display: "grid", gap: "22px", paddingBottom: "25px" }}>
       <div
         style={{
           display: "flex",
@@ -130,8 +181,10 @@ function UserManagementPage() {
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: "21px" }}>User Management</h2>
-          <p style={{ ...mutedStyle, margin: "6px 0 0" }}>
+          <h2 style={{ margin: 0, fontSize: "25px" }}>
+            User Management
+          </h2>
+          <p style={{ ...mutedStyle, margin: "7px 0 0", fontSize: "13px" }}>
             Manage employee accounts, access roles and account status.
           </p>
         </div>
@@ -141,18 +194,15 @@ function UserManagementPage() {
           onClick={() => void loadUsers()}
           disabled={loading}
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "10px 15px",
-            borderRadius: "9px",
-            border: "1px solid var(--border-color, #dddddd)",
-            background: "var(--card-bg, #ffffff)",
-            color: "inherit",
+            ...raisedButtonStyle,
+            opacity: loading ? 0.55 : 1,
             cursor: loading ? "wait" : "pointer",
           }}
         >
-          <RefreshCw size={16} />
+          <RefreshCw
+            size={16}
+            style={loading ? { animation: "users-spin 1s linear infinite" } : undefined}
+          />
           Refresh
         </button>
       </div>
@@ -161,10 +211,12 @@ function UserManagementPage() {
         <div
           role="alert"
           style={{
-            padding: "12px 15px",
-            borderRadius: "9px",
-            background: "#fee2e2",
-            color: "#991b1b",
+            padding: "13px 16px",
+            borderRadius: "var(--radius-sm)",
+            background: "var(--surface)",
+            boxShadow: "var(--shadow-inset)",
+            color: "#d65b63",
+            fontSize: "12px",
           }}
         >
           {error}
@@ -175,10 +227,12 @@ function UserManagementPage() {
         <div
           role="status"
           style={{
-            padding: "12px 15px",
-            borderRadius: "9px",
-            background: "#dcfce7",
-            color: "#166534",
+            padding: "13px 16px",
+            borderRadius: "var(--radius-sm)",
+            background: "var(--surface)",
+            boxShadow: "var(--shadow-inset)",
+            color: "#239b68",
+            fontSize: "12px",
           }}
         >
           {success}
@@ -189,44 +243,38 @@ function UserManagementPage() {
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-          gap: "15px",
+          gap: "16px",
         }}
       >
-        <div style={cardStyle}>
-          <Users size={21} />
-          <p style={mutedStyle}>Total Users</p>
-          <h2 style={{ margin: 0 }}>{users.length}</h2>
-        </div>
+        {summaryCards.map((card) => {
+          const Icon = card.icon;
 
-        <div style={cardStyle}>
-          <UserCheck size={21} />
-          <p style={mutedStyle}>Active Users</p>
-          <h2 style={{ margin: 0 }}>{activeCount}</h2>
-        </div>
-
-        <div style={cardStyle}>
-          <UserX size={21} />
-          <p style={mutedStyle}>Inactive Users</p>
-          <h2 style={{ margin: 0 }}>{inactiveCount}</h2>
-        </div>
-
-        <div style={cardStyle}>
-          <ShieldCheck size={21} />
-          <p style={mutedStyle}>Active Managers</p>
-          <h2 style={{ margin: 0 }}>{managerCount}</h2>
-        </div>
+          return (
+            <div key={card.title} style={cardStyle}>
+              <Icon size={22} style={{ color: "var(--accent)" }} />
+              <p style={{ ...mutedStyle, margin: "12px 0 7px", fontSize: "12px" }}>
+                {card.title}
+              </p>
+              <h2 style={{ margin: 0, fontSize: "26px" }}>
+                {card.value}
+              </h2>
+            </div>
+          );
+        })}
       </div>
 
       <div
         style={{
           ...cardStyle,
           padding: 0,
-          overflowX: "auto",
+          overflow: "hidden",
         }}
       >
-        <div style={{ padding: "18px 20px" }}>
-          <h3 style={{ margin: 0 }}>Registered Employees</h3>
-          <p style={{ ...mutedStyle, margin: "5px 0 0", fontSize: "13px" }}>
+        <div style={{ padding: "19px 21px" }}>
+          <h3 style={{ margin: 0, fontSize: "20px" }}>
+            Registered Employees
+          </h3>
+          <p style={{ ...mutedStyle, margin: "6px 0 0", fontSize: "12px" }}>
             Update roles and control account access.
           </p>
         </div>
@@ -240,132 +288,169 @@ function UserManagementPage() {
             No registered users found.
           </p>
         ) : (
-          <table
-            style={{
-              width: "100%",
-              borderCollapse: "collapse",
-              textAlign: "left",
-              minWidth: "760px",
-            }}
-          >
-            <thead>
-              <tr style={{ background: "var(--table-header, #f5f6f8)" }}>
-                {["Employee", "Role", "Account Status", "Joined", "Actions"].map(
-                  (heading) => (
-                    <th
-                      key={heading}
-                      style={{
-                        padding: "13px 16px",
-                        fontSize: "12px",
-                        ...mutedStyle,
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {heading}
-                    </th>
-                  )
-                )}
-              </tr>
-            </thead>
-
-            <tbody>
-              {users.map((user) => {
-                const isSelf = user.id === currentUser?.id;
-                const isUpdating = updatingId === user.id;
-
-                return (
-                  <tr
-                    key={user.id}
-                    style={{
-                      borderTop: "1px solid var(--border-color, #eeeeee)",
-                    }}
-                  >
-                    <td style={{ padding: "15px 16px" }}>
-                      <strong>{user.fullName}</strong>
-                      <div style={{ ...mutedStyle, fontSize: "12px" }}>
-                        {user.email}
-                      </div>
-                      {isSelf && (
-                        <small style={{ color: "#2563eb" }}>You</small>
-                      )}
-                    </td>
-
-                    <td style={{ padding: "15px 16px" }}>
-                      <select
-                        value={user.role}
-                        disabled={isSelf || isUpdating}
-                        onChange={(event) =>
-                          void updateRole(
-                            user,
-                            event.target.value as UserRole
-                          )
-                        }
-                        aria-label={`Role for ${user.fullName}`}
+          <div style={{ width: "100%", overflowX: "auto" }}>
+            <table
+              style={{
+                width: "100%",
+                borderCollapse: "collapse",
+                textAlign: "left",
+                minWidth: "760px",
+                color: "var(--text-primary)",
+              }}
+            >
+              <thead>
+                <tr style={{ background: "var(--surface-secondary)" }}>
+                  {["Employee", "Role", "Account Status", "Joined", "Actions"].map(
+                    (heading) => (
+                      <th
+                        key={heading}
                         style={{
-                          padding: "8px",
-                          borderRadius: "7px",
-                          border: "1px solid var(--border-color, #dddddd)",
-                          background: "var(--card-bg, #ffffff)",
-                          color: "inherit",
-                        }}
-                      >
-                        {roles.map((role) => (
-                          <option key={role} value={role}>
-                            {formatRole(role)}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-
-                    <td style={{ padding: "15px 16px" }}>
-                      <span
-                        style={{
-                          display: "inline-block",
-                          padding: "5px 9px",
-                          borderRadius: "20px",
-                          fontSize: "12px",
-                          background: user.enabled ? "#dcfce7" : "#fee2e2",
-                          color: user.enabled ? "#166534" : "#991b1b",
-                        }}
-                      >
-                        {user.enabled ? "Active" : "Inactive"}
-                      </span>
-                    </td>
-
-                    <td style={{ padding: "15px 16px", whiteSpace: "nowrap" }}>
-                      {new Date(user.createdAt).toLocaleDateString()}
-                    </td>
-
-                    <td style={{ padding: "15px 16px" }}>
-                      <button
-                        type="button"
-                        disabled={isSelf || isUpdating}
-                        onClick={() => void toggleStatus(user)}
-                        style={{
-                          padding: "8px 11px",
-                          borderRadius: "7px",
-                          border: "1px solid var(--border-color, #dddddd)",
-                          background: "var(--card-bg, #ffffff)",
-                          color: "inherit",
-                          cursor: isSelf || isUpdating ? "not-allowed" : "pointer",
-                          opacity: isSelf || isUpdating ? 0.5 : 1,
+                          padding: "14px 16px",
+                          fontSize: "11px",
+                          fontWeight: 600,
+                          color: "var(--text-secondary)",
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {isUpdating
-                          ? "Updating..."
-                          : user.enabled
-                            ? "Deactivate"
-                            : "Activate"}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        {heading}
+                      </th>
+                    )
+                  )}
+                </tr>
+              </thead>
+
+              <tbody>
+                {users.map((user) => {
+                  const isSelf = user.id === currentUser?.id;
+                  const isUpdating = updatingId === user.id;
+
+                  return (
+                    <tr
+                      key={user.id}
+                      style={{
+                        borderTop: "1px solid color-mix(in srgb, var(--text-muted) 25%, transparent)",
+                      }}
+                    >
+                      <td style={{ padding: "16px" }}>
+                        <strong style={{ fontSize: "13px" }}>
+                          {user.fullName}
+                        </strong>
+                        <div style={{ ...mutedStyle, fontSize: "11px", marginTop: "4px" }}>
+                          {user.email}
+                        </div>
+                        {isSelf && (
+                          <small style={{ color: "var(--accent)", fontWeight: 600 }}>
+                            You
+                          </small>
+                        )}
+                      </td>
+
+                      <td style={{ padding: "14px 16px" }}>
+                        <select
+                          value={user.role}
+                          disabled={isSelf || isUpdating}
+                          onChange={(event) =>
+                            void updateRole(
+                              user,
+                              event.target.value as UserRole
+                            )
+                          }
+                          aria-label={`Role for ${user.fullName}`}
+                          style={{
+                            ...selectStyle,
+                            opacity: isSelf || isUpdating ? 0.55 : 1,
+                          }}
+                        >
+                          {roles.map((role) => (
+                            <option
+                              key={role}
+                              value={role}
+                              style={{
+                                background: "var(--surface)",
+                                color: "var(--text-primary)",
+                              }}
+                            >
+                              {formatRole(role)}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+
+                      <td style={{ padding: "14px 16px" }}>
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            padding: "6px 11px",
+                            borderRadius: "20px",
+                            background: "var(--surface)",
+                            boxShadow: "var(--shadow-inset)",
+                            color: user.enabled ? "#239b68" : "#d65b63",
+                            fontSize: "11px",
+                            fontWeight: 600,
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: "6px",
+                              height: "6px",
+                              borderRadius: "50%",
+                              background: user.enabled ? "#239b68" : "#d65b63",
+                            }}
+                          />
+                          {user.enabled ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+
+                      <td
+                        style={{
+                          padding: "14px 16px",
+                          whiteSpace: "nowrap",
+                          fontSize: "12px",
+                          color: "var(--text-secondary)",
+                        }}
+                      >
+                        {new Date(user.createdAt).toLocaleDateString("en-IN")}
+                      </td>
+
+                      <td style={{ padding: "14px 16px" }}>
+                        <button
+                          type="button"
+                          disabled={isSelf || isUpdating}
+                          onClick={() => void toggleStatus(user)}
+                          style={{
+                            ...raisedButtonStyle,
+                            padding: "8px 11px",
+                            fontSize: "11px",
+                            opacity: isSelf || isUpdating ? 0.45 : 1,
+                            cursor: isSelf || isUpdating ? "not-allowed" : "pointer",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {isUpdating
+                            ? "Updating..."
+                            : user.enabled
+                              ? "Deactivate"
+                              : "Activate"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
+
+      <style>
+        {`
+          @keyframes users-spin {
+            to { transform: rotate(360deg); }
+          }
+        `}
+      </style>
     </section>
   );
 }

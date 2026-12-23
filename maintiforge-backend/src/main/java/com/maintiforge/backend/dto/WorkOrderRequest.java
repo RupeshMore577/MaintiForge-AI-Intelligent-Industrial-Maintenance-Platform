@@ -1,3 +1,4 @@
+
 package com.maintiforge.backend.dto;
 
 import com.maintiforge.backend.enums.WorkOrderPriority;
@@ -17,9 +18,6 @@ public class WorkOrderRequest {
 
     @NotNull(message = "Priority is required")
     private WorkOrderPriority priority;
-
-    @NotBlank(message = "Reported by is required")
-    private String reportedBy;
 
     @NotNull(message = "Machine ID is required")
     private Long machineId;
@@ -49,14 +47,6 @@ public class WorkOrderRequest {
 
     public void setPriority(WorkOrderPriority priority) {
         this.priority = priority;
-    }
-
-    public String getReportedBy() {
-        return reportedBy;
-    }
-
-    public void setReportedBy(String reportedBy) {
-        this.reportedBy = reportedBy;
     }
 
     public Long getMachineId() {

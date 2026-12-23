@@ -13,6 +13,7 @@ import MachinesPage from "./components/machines/MachinesPage";
 import WorkOrdersPage from "./components/workorders/WorkOrdersPage";
 import MaintenancePage from "./components/maintenance/MaintenancePage";
 import RepairHistoryPage from "./components/repairhistory/RepairHistoryPage";
+import NotificationsPage from "./components/notifications/NotificationsPage";
 import UserManagementPage from "./components/admin/UserManagementPage";
 import AnalyticsPage from "./components/analytics/AnalyticsPage";
 
@@ -108,6 +109,9 @@ function App() {
       case "Repair History":
         return <RepairHistoryPage />;
 
+      case "Notifications":
+        return <NotificationsPage />;
+
       case "User Management":
         return <UserManagementPage />;
 
@@ -143,7 +147,11 @@ function App() {
       />
 
       <main className="app-main">
-        <Topbar />
+        <Topbar
+          user={user}
+          activePage={activePage}
+          onNotificationsClick={() => setActivePage("Notifications")}
+        />
 
         <header className="page-header">
           <div>

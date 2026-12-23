@@ -1,5 +1,6 @@
 
-import { useState, type FormEvent, type CSSProperties } from "react";
+import { useState, type FormEvent } from "react";
+import { ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { authApi, type AuthUser } from "../../services/api";
 
 interface AuthPageProps {
@@ -11,6 +12,7 @@ function AuthPage({ onAuthenticated }: AuthPageProps) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
@@ -33,6 +35,7 @@ function AuthPage({ onAuthenticated }: AuthPageProps) {
         setSuccess("Account created successfully. Please log in.");
         setIsRegister(false);
         setPassword("");
+        setFullName("");
       } else {
         const result = await authApi.login(email.trim(), password);
         onAuthenticated(result.user);
@@ -46,188 +49,95 @@ function AuthPage({ onAuthenticated }: AuthPageProps) {
     }
   };
 
-  const styles: Record<string, CSSProperties> = {
-    page: {
-      minHeight: "100vh",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      padding: "24px",
-      background: "var(--app-bg, #f4f6fa)",
-      fontFamily: "inherit",
-    },
-    card: {
-      width: "100%",
-      maxWidth: "430px",
-      padding: "38px",
-      borderRadius: "18px",
-      background: "var(--card-bg, #ffffff)",
-      border: "1px solid var(--border-color, #e5e7eb)",
-      boxShadow: "0 15px 45px rgba(0,0,0,0.07)",
-    },
-    logo: {
-      width: "48px",
-      height: "48px",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      borderRadius: "12px",
-      background: "#2563eb",
-      color: "#ffffff",
-      fontSize: "23px",
-      fontWeight: 800,
-      marginBottom: "22px",
-    },
-    heading: {
-      fontSize: "25px",
-      fontWeight: 750,
-      margin: "0 0 8px",
-      color: "var(--text-primary, #172033)",
-    },
-    subtitle: {
-      fontSize: "14px",
-      color: "var(--text-secondary, #64748b)",
-      margin: "0 0 28px",
-      lineHeight: 1.6,
-    },
-    label: {
-      display: "block",
-      fontSize: "13px",
-      fontWeight: 650,
-      marginBottom: "8px",
-      color: "var(--text-primary, #172033)",
-    },
-    input: {
-      width: "100%",
-      boxSizing: "border-box",
-      padding: "12px 14px",
-      borderRadius: "9px",
-      border: "1px solid var(--border-color, #dce1e8)",
-      background: "var(--input-bg, #ffffff)",
-      color: "var(--text-primary, #172033)",
-      fontSize: "14px",
-      outline: "none",
-      marginBottom: "19px",
-    },
-    button: {
-      width: "100%",
-      padding: "13px",
-      border: "none",
-      borderRadius: "9px",
-      background: "#2563eb",
-      color: "#ffffff",
-      fontSize: "14px",
-      fontWeight: 700,
-      cursor: "pointer",
-      marginTop: "5px",
-    },
-    switch: {
-      textAlign: "center",
-      fontSize: "13px",
-      marginTop: "24px",
-      color: "var(--text-secondary, #64748b)",
-    },
-    link: {
-      border: "none",
-      background: "transparent",
-      color: "#2563eb",
-      fontWeight: 700,
-      cursor: "pointer",
-      fontSize: "13px",
-    },
-    message: {
-      padding: "11px",
-      borderRadius: "8px",
-      fontSize: "13px",
-      marginBottom: "17px",
-    },
-  };
-
   return (
-    <main style={styles.page}>
-      <section style={styles.card}>
-        <div style={styles.logo}>M</div>
+    <main className="auth-page">
+      <section className="auth-card">
+        <div className="auth-logo">
+          <ShieldCheck size={27} strokeWidth={2} />
+        </div>
 
-        <h1 style={styles.heading}>MaintiForge-AI</h1>
+        <h1 className="auth-heading">MaintiForge-AI</h1>
 
-        <p style={styles.subtitle}>
+        <p className="auth-subtitle">
           {isRegister
             ? "Create your account to access the industrial maintenance platform."
             : "Sign in to your industrial maintenance workspace."}
         </p>
 
         {error && (
-          <div
-            style={{
-              ...styles.message,
-              background: "#fee2e2",
-              color: "#991b1b",
-            }}
-          >
+          <div className="auth-message auth-error" role="alert">
             {error}
           </div>
         )}
 
         {success && (
-          <div
-            style={{
-              ...styles.message,
-              background: "#dcfce7",
-              color: "#166534",
-            }}
-          >
+          <div className="auth-message auth-success" role="status">
             {success}
           </div>
         )}
 
         <form onSubmit={handleSubmit}>
           {isRegister && (
-            <>
-              <label style={styles.label}>Full name</label>
+            <div className="auth-field">
+              <label htmlFor="auth-fullname">Full name</label>
               <input
-                style={styles.input}
+                id="auth-fullname"
                 type="text"
                 placeholder="Enter your full name"
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(event) => setFullName(event.target.value)}
                 minLength={2}
                 maxLength={100}
                 required
                 autoComplete="name"
               />
-            </>
+            </div>
           )}
 
-          <label style={styles.label}>Email address</label>
-          <input
-            style={styles.input}
-            type="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-          />
+          <div className="auth-field">
+            <label htmlFor="auth-email">Email address</label>
+            <input
+              id="auth-email"
+              type="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              autoComplete="email"
+            />
+          </div>
 
-          <label style={styles.label}>Password</label>
-          <input
-            style={styles.input}
-            type="password"
-            placeholder="Enter your password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            minLength={6}
-            required
-            autoComplete={isRegister ? "new-password" : "current-password"}
-          />
+          <div className="auth-field">
+            <label htmlFor="auth-password">Password</label>
+
+            <div className="auth-password-wrapper">
+              <input
+                id="auth-password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Enter your password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                minLength={6}
+                required
+                autoComplete={
+                  isRegister ? "new-password" : "current-password"
+                }
+              />
+
+              <button
+                type="button"
+                className="auth-password-toggle"
+                onClick={() => setShowPassword((previous) => !previous)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </div>
 
           <button
             type="submit"
-            style={{
-              ...styles.button,
-              opacity: loading ? 0.7 : 1,
-              cursor: loading ? "wait" : "pointer",
-            }}
+            className="auth-submit-button"
             disabled={loading}
           >
             {loading
@@ -238,25 +148,224 @@ function AuthPage({ onAuthenticated }: AuthPageProps) {
           </button>
         </form>
 
-        <div style={styles.switch}>
+        <div className="auth-switch">
           {isRegister
             ? "Already have an account? "
             : "Don't have an account? "}
 
           <button
             type="button"
-            style={styles.link}
+            className="auth-switch-button"
             onClick={() => {
-              setIsRegister(!isRegister);
+              setIsRegister((previous) => !previous);
               setError("");
               setSuccess("");
               setPassword("");
+              setShowPassword(false);
             }}
           >
             {isRegister ? "Sign in" : "Register"}
           </button>
         </div>
       </section>
+
+      <style>{`
+        .auth-page {
+          min-height: 100vh;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 24px;
+          background: var(--bg-primary);
+          color: var(--text-primary);
+          font-family: var(--font-main);
+          transition: background 250ms ease, color 250ms ease;
+        }
+
+        .auth-card {
+          width: 100%;
+          max-width: 480px;
+          padding: 42px;
+          border-radius: var(--radius-lg);
+          background: var(--surface);
+          box-shadow: var(--shadow-raised);
+        }
+
+        .auth-logo {
+          width: 54px;
+          height: 54px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          margin-bottom: 26px;
+          border-radius: 16px;
+          background: var(--accent);
+          color: white;
+          box-shadow: var(--shadow-raised);
+        }
+
+        .auth-heading {
+          margin: 0 0 10px;
+          color: var(--text-primary);
+          font-size: 29px;
+          font-weight: 400;
+          letter-spacing: 0.2px;
+        }
+
+        .auth-subtitle {
+          margin: 0 0 30px;
+          color: var(--text-secondary);
+          font-size: 13px;
+          line-height: 1.8;
+        }
+
+        .auth-field {
+          margin-bottom: 21px;
+        }
+
+        .auth-field label {
+          display: block;
+          margin-bottom: 9px;
+          color: var(--text-primary);
+          font-size: 12px;
+        }
+
+        .auth-field input {
+          width: 100%;
+          height: 51px;
+          box-sizing: border-box;
+          padding: 0 15px;
+          border: 1px solid transparent;
+          border-radius: var(--radius-sm);
+          outline: none;
+          background: var(--surface);
+          box-shadow: var(--shadow-inset);
+          color: var(--text-primary);
+          font-family: var(--font-main);
+          font-size: 13px;
+          transition: box-shadow 180ms ease, border-color 180ms ease;
+        }
+
+        .auth-field input::placeholder {
+          color: var(--text-muted);
+          opacity: 1;
+        }
+
+        .auth-field input:focus {
+          border-color: var(--accent);
+          box-shadow: var(--shadow-inset), 0 0 0 2px var(--accent-soft);
+        }
+
+        .auth-password-wrapper {
+          position: relative;
+        }
+
+        .auth-password-wrapper input {
+          padding-right: 48px;
+        }
+
+        .auth-password-toggle {
+          position: absolute;
+          top: 50%;
+          right: 13px;
+          transform: translateY(-50%);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 6px;
+          border: 0;
+          border-radius: 8px;
+          background: transparent;
+          color: var(--text-secondary);
+          cursor: pointer;
+        }
+
+        .auth-password-toggle:hover {
+          color: var(--accent);
+        }
+
+        .auth-submit-button {
+          width: 100%;
+          min-height: 51px;
+          margin-top: 5px;
+          border: 0;
+          border-radius: var(--radius-sm);
+          background: var(--accent);
+          box-shadow: var(--shadow-raised);
+          color: white;
+          font-family: var(--font-main);
+          font-size: 14px;
+          cursor: pointer;
+          transition: transform 180ms ease, box-shadow 180ms ease;
+        }
+
+        .auth-submit-button:hover:not(:disabled) {
+          transform: translateY(-2px);
+          filter: brightness(1.06);
+        }
+
+        .auth-submit-button:active:not(:disabled) {
+          transform: translateY(0);
+          box-shadow: var(--shadow-inset);
+        }
+
+        .auth-submit-button:disabled {
+          opacity: 0.6;
+          cursor: wait;
+        }
+
+        .auth-message {
+          margin-bottom: 19px;
+          padding: 12px 14px;
+          border-radius: var(--radius-sm);
+          box-shadow: var(--shadow-inset);
+          font-size: 12px;
+          line-height: 1.6;
+        }
+
+        .auth-error {
+          color: #dc626b;
+        }
+
+        .auth-success {
+          color: #26976b;
+        }
+
+        .auth-switch {
+          margin-top: 26px;
+          text-align: center;
+          color: var(--text-secondary);
+          font-size: 12px;
+        }
+
+        .auth-switch-button {
+          padding: 4px;
+          border: 0;
+          background: transparent;
+          color: var(--accent);
+          font-family: var(--font-main);
+          font-size: 12px;
+          cursor: pointer;
+        }
+
+        .auth-switch-button:hover {
+          text-decoration: underline;
+        }
+
+        @media (max-width: 480px) {
+          .auth-page {
+            padding: 16px;
+          }
+
+          .auth-card {
+            padding: 28px 23px;
+          }
+
+          .auth-heading {
+            font-size: 25px;
+          }
+        }
+      `}</style>
     </main>
   );
 }

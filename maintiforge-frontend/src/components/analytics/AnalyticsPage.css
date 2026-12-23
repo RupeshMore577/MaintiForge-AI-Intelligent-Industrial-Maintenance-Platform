@@ -1,0 +1,237 @@
+
+.analytics-page {
+  display: grid;
+  gap: 22px;
+  padding-bottom: 25px;
+  color: var(--text-primary);
+}
+
+.analytics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.analytics-header h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-main);
+  font-size: 25px;
+  font-weight: 400;
+}
+
+.analytics-header p {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.analytics-card,
+.analytics-state {
+  min-width: 0;
+  padding: 21px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--text-primary);
+}
+
+.analytics-card {
+  transition: box-shadow 180ms ease, transform 180ms ease;
+}
+
+.analytics-card:hover {
+  transform: translateY(-2px);
+}
+
+.analytics-card h2 {
+  margin: 8px 0 0;
+  color: var(--text-primary);
+  font-size: 27px;
+  font-weight: 400;
+}
+
+.analytics-card h3 {
+  margin: 0 0 21px;
+  color: var(--text-primary);
+  font-family: var(--font-main);
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.analytics-icon {
+  color: var(--accent);
+}
+
+.analytics-muted {
+  margin: 12px 0 7px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.analytics-description {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.analytics-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 10px 17px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--text-primary);
+  font-family: var(--font-main);
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+  transition:
+    box-shadow 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.analytics-action-button:hover:not(:disabled) {
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.analytics-action-button:active:not(:disabled) {
+  box-shadow: var(--shadow-inset);
+  transform: translateY(0);
+}
+
+.analytics-action-button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.analytics-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 17px;
+}
+
+.analytics-distribution-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+}
+
+.analytics-distribution-list {
+  display: grid;
+  gap: 19px;
+}
+
+.analytics-bar-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.analytics-bar-label strong {
+  font-weight: 400;
+}
+
+.analytics-progress-track {
+  height: 10px;
+  overflow: hidden;
+  padding: 1px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-inset);
+}
+
+.analytics-progress-fill {
+  height: 100%;
+  border-radius: 20px;
+  background: var(--accent);
+  transition: width 350ms ease;
+}
+
+.analytics-insights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 17px;
+}
+
+.analytics-state {
+  display: flex;
+  min-height: 160px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.analytics-state p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.analytics-error {
+  color: #d65b63;
+}
+
+.analytics-inline-error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 15px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-inset);
+  color: #d65b63;
+  font-size: 12px;
+}
+
+.analytics-spin {
+  animation: analytics-rotate 1s linear infinite;
+}
+
+@keyframes analytics-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .analytics-header h2 {
+    font-size: 22px;
+  }
+
+  .analytics-summary-grid,
+  .analytics-insights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .analytics-distribution-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-card {
+    padding: 17px;
+  }
+}
+
+@media (max-width: 380px) {
+  .analytics-summary-grid,
+  .analytics-insights-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,15 +1,25 @@
+
 package com.maintiforge.backend.service;
 
 import com.maintiforge.backend.dto.WorkOrderRequest;
 import com.maintiforge.backend.dto.WorkOrderResponse;
 import com.maintiforge.backend.entity.Machine;
+import com.maintiforge.backend.entity.Notification;
+import com.maintiforge.backend.entity.User;
 import com.maintiforge.backend.entity.WorkOrder;
+import com.maintiforge.backend.enums.NotificationType;
+import com.maintiforge.backend.enums.UserRole;
 import com.maintiforge.backend.enums.WorkOrderStatus;
 import com.maintiforge.backend.repository.MachineRepository;
+import com.maintiforge.backend.repository.NotificationRepository;
+import com.maintiforge.backend.repository.UserRepository;
 import com.maintiforge.backend.repository.WorkOrderRepository;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
@@ -17,20 +27,30 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@Transactional
 public class WorkOrderService {
 
     private final WorkOrderRepository workOrderRepository;
     private final MachineRepository machineRepository;
+    private final UserRepository userRepository;
+    private final NotificationRepository notificationRepository;
 
     public WorkOrderService(
             WorkOrderRepository workOrderRepository,
-            MachineRepository machineRepository) {
+            MachineRepository machineRepository,
+            UserRepository userRepository,
+            NotificationRepository notificationRepository) {
+
         this.workOrderRepository = workOrderRepository;
         this.machineRepository = machineRepository;
+        this.userRepository = userRepository;
+        this.notificationRepository = notificationRepository;
     }
 
-    // Create a new work order
+    // Create work order using authenticated user.
     public WorkOrderResponse createWorkOrder(WorkOrderRequest request) {
+
+        User reporter = getAuthenticatedUser();
 
         Machine machine = machineRepository.findById(request.getMachineId())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -45,14 +65,34 @@ public class WorkOrderService {
         workOrder.setTitle(request.getTitle());
         workOrder.setDescription(request.getDescription());
         workOrder.setPriority(request.getPriority());
-        workOrder.setReportedBy(request.getReportedBy());
+        workOrder.setReportedBy(reporter.getFullName());
+        workOrder.setReportedByUser(reporter);
         workOrder.setMachine(machine);
         workOrder.setStatus(WorkOrderStatus.OPEN);
 
-        return mapToResponse(workOrderRepository.save(workOrder));
+        WorkOrder savedWorkOrder = workOrderRepository.save(workOrder);
+
+        List<User> managers =
+                userRepository.findAllByRoleAndEnabledTrueOrderByFullNameAsc(
+                        UserRole.FACTORY_MANAGER);
+
+        for (User manager : managers) {
+            createNotification(
+                    manager,
+                    savedWorkOrder,
+                    NotificationType.NEW_BREAKDOWN,
+                    "New breakdown reported",
+                    "A new breakdown has been reported for machine "
+                            + machine.getMachineCode()
+                            + " by " + reporter.getFullName() + "."
+            );
+        }
+
+        return mapToResponse(savedWorkOrder);
     }
 
-    // Get all work orders, newest first
+    // Get all work orders, newest first.
+    @Transactional(readOnly = true)
     public List<WorkOrderResponse> getAllWorkOrders() {
 
         return workOrderRepository.findAllByOrderByReportedAtDesc()
@@ -61,16 +101,15 @@ public class WorkOrderService {
                 .toList();
     }
 
-    // Get a work order by ID
+    // Get work order by ID.
+    @Transactional(readOnly = true)
     public WorkOrderResponse getWorkOrderById(Long id) {
 
-        WorkOrder workOrder = findWorkOrder(id);
-
-        return mapToResponse(workOrder);
+        return mapToResponse(findWorkOrder(id));
     }
 
-    // Assign a work order to an engineer
-    public WorkOrderResponse assignEngineer(Long id, String engineerName) {
+    // Assign to an active registered Maintenance Engineer.
+    public WorkOrderResponse assignEngineer(Long id, Long engineerId) {
 
         WorkOrder workOrder = findWorkOrder(id);
 
@@ -80,20 +119,41 @@ public class WorkOrderService {
                     "Only OPEN work orders can be assigned");
         }
 
-        if (engineerName == null || engineerName.isBlank()) {
+        if (engineerId == null) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Engineer name is required");
+                    "Engineer ID is required");
         }
 
-        workOrder.setAssignedEngineer(engineerName.trim());
+        User engineer = userRepository.findById(engineerId)
+                .filter(User::isEnabled)
+                .filter(user ->
+                        user.getRole() == UserRole.MAINTENANCE_ENGINEER)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Active Maintenance Engineer not found"));
+
+        workOrder.setAssignedEngineerUser(engineer);
+        workOrder.setAssignedEngineer(engineer.getFullName());
         workOrder.setAssignedAt(LocalDateTime.now());
         workOrder.setStatus(WorkOrderStatus.ASSIGNED);
 
-        return mapToResponse(workOrderRepository.save(workOrder));
+        WorkOrder savedWorkOrder = workOrderRepository.save(workOrder);
+
+        createNotification(
+                engineer,
+                savedWorkOrder,
+                NotificationType.WORK_ORDER_ASSIGNED,
+                "Work order assigned to you",
+                "Work order " + savedWorkOrder.getWorkOrderNumber()
+                        + " has been assigned to you: "
+                        + savedWorkOrder.getTitle() + "."
+        );
+
+        return mapToResponse(savedWorkOrder);
     }
 
-    // Start repair work
+    // Start repair work.
     public WorkOrderResponse startWorkOrder(Long id) {
 
         WorkOrder workOrder = findWorkOrder(id);
@@ -110,8 +170,9 @@ public class WorkOrderService {
         return mapToResponse(workOrderRepository.save(workOrder));
     }
 
-    // Mark repair as resolved
-    public WorkOrderResponse resolveWorkOrder(Long id, String resolutionNotes) {
+    // Resolve work order and notify its original reporter.
+    public WorkOrderResponse resolveWorkOrder(
+            Long id, String resolutionNotes) {
 
         WorkOrder workOrder = findWorkOrder(id);
 
@@ -131,10 +192,27 @@ public class WorkOrderService {
         workOrder.setResolvedAt(LocalDateTime.now());
         workOrder.setStatus(WorkOrderStatus.RESOLVED);
 
-        return mapToResponse(workOrderRepository.save(workOrder));
+        WorkOrder savedWorkOrder = workOrderRepository.save(workOrder);
+
+        User reporter = savedWorkOrder.getReportedByUser();
+
+        if (reporter != null && reporter.isEnabled()) {
+            createNotification(
+                    reporter,
+                    savedWorkOrder,
+                    NotificationType.WORK_ORDER_RESOLVED,
+                    "Work order resolved",
+                    "Your reported work order "
+                            + savedWorkOrder.getWorkOrderNumber()
+                            + " has been resolved. Resolution: "
+                            + savedWorkOrder.getResolutionNotes()
+            );
+        }
+
+        return mapToResponse(savedWorkOrder);
     }
 
-    // Close a resolved work order
+    // Close resolved work order.
     public WorkOrderResponse closeWorkOrder(Long id) {
 
         WorkOrder workOrder = findWorkOrder(id);
@@ -151,15 +229,58 @@ public class WorkOrderService {
         return mapToResponse(workOrderRepository.save(workOrder));
     }
 
-    // Find work order or return 404
+    // Get authenticated active user.
+    private User getAuthenticatedUser() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication.getName() == null) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Authentication required");
+        }
+
+        return userRepository.findByEmail(authentication.getName())
+                .filter(User::isEnabled)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Authenticated user not found or disabled"));
+    }
+
+    // Create notification.
+    private void createNotification(
+            User recipient,
+            WorkOrder workOrder,
+            NotificationType type,
+            String title,
+            String message) {
+
+        Notification notification = new Notification();
+
+        notification.setRecipient(recipient);
+        notification.setWorkOrder(workOrder);
+        notification.setType(type);
+        notification.setTitle(title);
+        notification.setMessage(message);
+        notification.setRead(false);
+
+        notificationRepository.save(notification);
+    }
+
+    // Find work order or return 404.
     private WorkOrder findWorkOrder(Long id) {
 
         return workOrderRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Work order not found"));
+                        HttpStatus.NOT_FOUND,
+                        "Work order not found"));
     }
 
-    // Convert entity into response DTO
+    // Convert entity to response DTO.
     private WorkOrderResponse mapToResponse(WorkOrder workOrder) {
 
         WorkOrderResponse response = new WorkOrderResponse();

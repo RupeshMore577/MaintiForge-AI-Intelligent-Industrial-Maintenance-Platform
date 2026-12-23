@@ -5,6 +5,7 @@ import com.maintiforge.backend.entity.User;
 import com.maintiforge.backend.enums.UserRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
@@ -14,4 +15,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
 
     long countByRoleAndEnabled(UserRole role, boolean enabled);
+
+    List<User> findAllByRoleAndEnabledTrueOrderByFullNameAsc(UserRole role);
 }

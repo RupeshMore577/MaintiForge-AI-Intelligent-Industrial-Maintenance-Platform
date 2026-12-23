@@ -12,20 +12,18 @@ import {
 } from "lucide-react";
 
 import { api } from "../../services/api";
+import "./AnalyticsPage.css";
 
 interface AnalyticsData {
   totalMachines: number;
   machineStatusCounts: Record<string, number>;
-
   totalWorkOrders: number;
   workOrderStatusCounts: Record<string, number>;
   workOrderPriorityCounts: Record<string, number>;
-
   totalMaintenanceTasks: number;
   maintenanceStatusCounts: Record<string, number>;
   completedMaintenanceTasks: number;
   overdueMaintenanceTasks: number;
-
   averageResolutionHours: number;
 }
 
@@ -43,9 +41,7 @@ function AnalyticsPage() {
       setData(result);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load analytics."
+        err instanceof Error ? err.message : "Unable to load analytics."
       );
     } finally {
       setLoading(false);
@@ -56,18 +52,6 @@ function AnalyticsPage() {
     void loadAnalytics();
   }, [loadAnalytics]);
 
-  const cardStyle: React.CSSProperties = {
-    background: "var(--card-bg, var(--surface, #ffffff))",
-    border: "1px solid var(--border-color, #e5e7eb)",
-    borderRadius: "14px",
-    padding: "20px",
-    minWidth: 0,
-  };
-
-  const mutedStyle: React.CSSProperties = {
-    color: "var(--text-muted, #777777)",
-  };
-
   const renderDistribution = (
     title: string,
     values: Record<string, number>
@@ -76,63 +60,60 @@ function AnalyticsPage() {
     const maximum = Math.max(1, ...entries.map(([, count]) => count));
 
     return (
-      <div style={cardStyle}>
-        <h3 style={{ margin: "0 0 20px" }}>{title}</h3>
+      <article className="analytics-card analytics-distribution">
+        <h3>{title}</h3>
 
         {entries.length === 0 ? (
-          <p style={mutedStyle}>No data available.</p>
+          <p className="analytics-muted">No data available.</p>
         ) : (
-          <div style={{ display: "grid", gap: "17px" }}>
+          <div className="analytics-distribution-list">
             {entries.map(([label, count]) => (
               <div key={label}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    gap: "12px",
-                    marginBottom: "7px",
-                    fontSize: "13px",
-                  }}
-                >
+                <div className="analytics-bar-label">
                   <span>{label.replaceAll("_", " ")}</span>
                   <strong>{count}</strong>
                 </div>
 
                 <div
-                  style={{
-                    height: "9px",
-                    borderRadius: "10px",
-                    background: "var(--border-color, #eeeeee)",
-                    overflow: "hidden",
-                  }}
+                  className="analytics-progress-track"
+                  role="progressbar"
+                  aria-label={label.replaceAll("_", " ")}
+                  aria-valuenow={count}
+                  aria-valuemin={0}
+                  aria-valuemax={maximum}
                 >
                   <div
-                    style={{
-                      height: "100%",
-                      width: `${(count / maximum) * 100}%`,
-                      borderRadius: "10px",
-                      background: "var(--primary-color, #3978d5)",
-                      transition: "width 0.3s ease",
-                    }}
+                    className="analytics-progress-fill"
+                    style={{ width: `${(count / maximum) * 100}%` }}
                   />
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </article>
     );
   };
 
   if (loading && !data) {
-    return <p style={mutedStyle}>Loading analytics...</p>;
+    return (
+      <div className="analytics-state">
+        <RefreshCw className="analytics-spin" size={22} />
+        <p>Loading analytics...</p>
+      </div>
+    );
   }
 
   if (error && !data) {
     return (
-      <section style={cardStyle}>
-        <p role="alert">{error}</p>
-        <button type="button" onClick={() => void loadAnalytics()}>
+      <section className="analytics-state analytics-error">
+        <AlertTriangle size={22} />
+        <p>{error}</p>
+        <button
+          type="button"
+          className="analytics-action-button"
+          onClick={() => void loadAnalytics()}
+        >
           Try again
         </button>
       </section>
@@ -142,170 +123,105 @@ function AnalyticsPage() {
   if (!data) return null;
 
   const summaryCards = [
-    {
-      title: "Total Machines",
-      value: data.totalMachines,
-      icon: Factory,
-    },
-    {
-      title: "Total Work Orders",
-      value: data.totalWorkOrders,
-      icon: ClipboardList,
-    },
-    {
-      title: "Maintenance Tasks",
-      value: data.totalMaintenanceTasks,
-      icon: Wrench,
-    },
-    {
-      title: "Average Resolution",
-      value: `${data.averageResolutionHours} hrs`,
-      icon: Clock,
-    },
+    { title: "Total Machines", value: data.totalMachines, icon: Factory },
+    { title: "Total Work Orders", value: data.totalWorkOrders, icon: ClipboardList },
+    { title: "Maintenance Tasks", value: data.totalMaintenanceTasks, icon: Wrench },
+    { title: "Average Resolution", value: `${data.averageResolutionHours} hrs`, icon: Clock },
   ];
 
   const completionRate =
     data.totalMaintenanceTasks > 0
       ? Math.round(
-          (data.completedMaintenanceTasks /
-            data.totalMaintenanceTasks) *
-            100
+          (data.completedMaintenanceTasks / data.totalMaintenanceTasks) * 100
         )
       : 0;
 
+  const insightCards = [
+    {
+      title: "Maintenance Completion Rate",
+      value: `${completionRate}%`,
+      description: `${data.completedMaintenanceTasks} of ${data.totalMaintenanceTasks} tasks completed`,
+      icon: CheckCircle2,
+    },
+    {
+      title: "Overdue Maintenance",
+      value: data.overdueMaintenanceTasks,
+      description: "Tasks past their scheduled date",
+      icon: AlertTriangle,
+    },
+    {
+      title: "Resolved Work Orders",
+      value: data.workOrderStatusCounts["RESOLVED"] ?? 0,
+      description: "Currently in resolved status",
+      icon: Activity,
+    },
+  ];
+
   return (
-    <section style={{ display: "grid", gap: "22px" }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "12px",
-        }}
-      >
+    <section className="analytics-page">
+      <div className="analytics-header">
         <div>
-          <h2 style={{ margin: 0, fontSize: "21px" }}>
-            Operational Analytics
-          </h2>
-          <p style={{ ...mutedStyle, margin: "6px 0 0" }}>
+          <h2>Operational Analytics</h2>
+          <p>
             Insights from your machine, work order and maintenance records.
           </p>
         </div>
 
         <button
           type="button"
+          className="analytics-action-button"
           onClick={() => void loadAnalytics()}
           disabled={loading}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "10px 15px",
-            borderRadius: "9px",
-            border: "1px solid var(--border-color, #dddddd)",
-            background: "var(--card-bg, #ffffff)",
-            color: "inherit",
-            cursor: "pointer",
-          }}
         >
-          <RefreshCw size={16} />
-          Refresh
+          <RefreshCw
+            size={16}
+            className={loading ? "analytics-spin" : ""}
+          />
+          {loading ? "Refreshing..." : "Refresh"}
         </button>
       </div>
 
       {error && (
-        <p role="alert" style={{ color: "#b91c1c" }}>
+        <div className="analytics-inline-error" role="alert">
+          <AlertTriangle size={17} />
           Refresh failed: {error}
-        </p>
+        </div>
       )}
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-          gap: "15px",
-        }}
-      >
+      <div className="analytics-summary-grid">
         {summaryCards.map((card) => {
           const Icon = card.icon;
 
           return (
-            <div key={card.title} style={cardStyle}>
-              <Icon size={22} />
-              <p style={{ ...mutedStyle, margin: "12px 0 7px" }}>
-                {card.title}
-              </p>
-              <h2 style={{ margin: 0, fontSize: "27px" }}>
-                {card.value}
-              </h2>
-            </div>
+            <article className="analytics-card" key={card.title}>
+              <Icon size={22} className="analytics-icon" />
+              <p className="analytics-muted">{card.title}</p>
+              <h2>{card.value}</h2>
+            </article>
           );
         })}
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-          gap: "18px",
-        }}
-      >
-        {renderDistribution(
-          "Machine Status Distribution",
-          data.machineStatusCounts
-        )}
-
-        {renderDistribution(
-          "Work Orders by Status",
-          data.workOrderStatusCounts
-        )}
-
-        {renderDistribution(
-          "Work Orders by Priority",
-          data.workOrderPriorityCounts
-        )}
-
-        {renderDistribution(
-          "Maintenance Status",
-          data.maintenanceStatusCounts
-        )}
+      <div className="analytics-distribution-grid">
+        {renderDistribution("Machine Status Distribution", data.machineStatusCounts)}
+        {renderDistribution("Work Orders by Status", data.workOrderStatusCounts)}
+        {renderDistribution("Work Orders by Priority", data.workOrderPriorityCounts)}
+        {renderDistribution("Maintenance Status", data.maintenanceStatusCounts)}
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: "15px",
-        }}
-      >
-        <div style={cardStyle}>
-          <CheckCircle2 size={22} />
-          <p style={mutedStyle}>Maintenance Completion Rate</p>
-          <h2 style={{ margin: "8px 0" }}>{completionRate}%</h2>
-          <p style={mutedStyle}>
-            {data.completedMaintenanceTasks} of{" "}
-            {data.totalMaintenanceTasks} tasks completed
-          </p>
-        </div>
+      <div className="analytics-insights-grid">
+        {insightCards.map((card) => {
+          const Icon = card.icon;
 
-        <div style={cardStyle}>
-          <AlertTriangle size={22} />
-          <p style={mutedStyle}>Overdue Maintenance</p>
-          <h2 style={{ margin: "8px 0" }}>
-            {data.overdueMaintenanceTasks}
-          </h2>
-          <p style={mutedStyle}>Tasks past their scheduled date</p>
-        </div>
-
-        <div style={cardStyle}>
-          <Activity size={22} />
-          <p style={mutedStyle}>Resolved Work Orders</p>
-          <h2 style={{ margin: "8px 0" }}>
-            {data.workOrderStatusCounts["RESOLVED"] ?? 0}
-          </h2>
-          <p style={mutedStyle}>Currently in resolved status</p>
-        </div>
+          return (
+            <article className="analytics-card" key={card.title}>
+              <Icon size={22} className="analytics-icon" />
+              <p className="analytics-muted">{card.title}</p>
+              <h2>{card.value}</h2>
+              <p className="analytics-description">{card.description}</p>
+            </article>
+          );
+        })}
       </div>
     </section>
   );
