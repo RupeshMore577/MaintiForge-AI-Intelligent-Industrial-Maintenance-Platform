@@ -13,6 +13,9 @@ export type UserRole =
 export interface AuthUser {
   id: number;
   fullName: string;
+  firstName: string | null;
+  lastName: string | null;
+  profilePhotoUrl: string | null;
   email: string;
   role: UserRole;
   enabled: boolean;
@@ -32,17 +35,65 @@ export interface RegisterRequest {
   password: string;
 }
 
+export interface ProfileUpdateRequest {
+  firstName: string;
+  lastName: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmNewPassword: string;
+}
+
+export interface ProfilePhotoResponse {
+  profilePhotoUrl: string;
+}
+
+function getAuthHeaders(): Headers {
+  const headers = new Headers();
+  const token = localStorage.getItem(TOKEN_KEY);
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  return headers;
+}
+
+async function getErrorMessage(response: Response): Promise<string> {
+  let message = `Request failed (${response.status})`;
+
+  try {
+    const error = await response.json();
+    message =
+      error.message ||
+      error.detail ||
+      error.error ||
+      message;
+  } catch {
+    // Keep default error message.
+  }
+
+  return message;
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const headers = getAuthHeaders();
 
-  const headers = new Headers(options.headers);
-  headers.set("Content-Type", "application/json");
+  new Headers(options.headers).forEach((value, key) => {
+    headers.set(key, value);
+  });
 
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
+  if (
+    options.body &&
+    !(options.body instanceof FormData) &&
+    !headers.has("Content-Type")
+  ) {
+    headers.set("Content-Type", "application/json");
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -51,27 +102,22 @@ async function request<T>(
   });
 
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-
-    try {
-      const error = await response.json();
-      message =
-        error.message ||
-        error.detail ||
-        error.error ||
-        message;
-    } catch {
-      // Keep the default HTTP error message.
-    }
-
-    throw new Error(message);
+    throw new Error(await getErrorMessage(response));
   }
 
   if (response.status === 204) {
     return undefined as T;
   }
 
+  if (response.status === 204 || response.headers.get("content-length") === "0") {
+    return undefined as T;
+  }
+
   return response.json() as Promise<T>;
+}
+
+function saveUser(user: AuthUser): void {
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
 export const authApi = {
@@ -82,7 +128,7 @@ export const authApi = {
     });
 
     localStorage.setItem(TOKEN_KEY, result.accessToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(result.user));
+    saveUser(result.user);
 
     return result;
   },
@@ -92,6 +138,72 @@ export const authApi = {
       method: "POST",
       body: JSON.stringify(data),
     });
+  },
+
+  async getProfile(): Promise<AuthUser> {
+    const user = await request<AuthUser>("/auth/profile");
+    saveUser(user);
+    return user;
+  },
+
+  async updateProfile(
+    data: ProfileUpdateRequest
+  ): Promise<AuthUser> {
+    const user = await request<AuthUser>("/auth/profile", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+
+    saveUser(user);
+    return user;
+  },
+
+  async changePassword(
+    data: ChangePasswordRequest
+  ): Promise<void> {
+    await request<void>("/auth/change-password", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async uploadProfilePhoto(file: File): Promise<ProfilePhotoResponse> {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const result = await request<ProfilePhotoResponse>(
+      "/auth/profile/photo",
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
+
+    // Refresh the stored user with the new photo URL.
+    await this.getProfile();
+
+    return result;
+  },
+
+  async getProfilePhoto(): Promise<Blob> {
+    const photoUrl = this.getUser()?.profilePhotoUrl;
+
+    if (!photoUrl) {
+      throw new Error("No profile photo is available");
+    }
+
+    const response = await fetch(
+      `http://localhost:8080${photoUrl}`,
+      {
+        headers: getAuthHeaders(),
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(await getErrorMessage(response));
+    }
+
+    return response.blob();
   },
 
   logout(): void {
