@@ -113,13 +113,16 @@ public class AdminUserService {
     }
 
     private UserResponse mapToResponse(User user) {
-        return new UserResponse(
-                user.getId(),
-                user.getFullName(),
-                user.getEmail(),
-                user.getRole(),
-                user.isEnabled(),
-                user.getCreatedAt()
-        );
-    }
+       return new UserResponse(
+        user.getId(),
+        user.getFullName(),
+        user.getFirstName(),
+        user.getLastName(),
+        user.getProfilePhotoUrl(),
+        user.getEmail(),
+        user.getRole(),
+        user.isEnabled(),
+        user.getCreatedAt()
+);
+}
 }

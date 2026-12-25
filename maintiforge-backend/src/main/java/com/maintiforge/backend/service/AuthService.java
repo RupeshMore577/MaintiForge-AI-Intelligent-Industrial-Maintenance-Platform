@@ -1,9 +1,12 @@
+
 package com.maintiforge.backend.service;
 
 import com.maintiforge.backend.dto.AuthResponse;
 import com.maintiforge.backend.dto.LoginRequest;
 import com.maintiforge.backend.dto.RegisterRequest;
 import com.maintiforge.backend.dto.UserResponse;
+import com.maintiforge.backend.dto.ProfileUpdateRequest;
+import com.maintiforge.backend.dto.ChangePasswordRequest;
 import com.maintiforge.backend.entity.User;
 import com.maintiforge.backend.enums.UserRole;
 import com.maintiforge.backend.repository.UserRepository;
@@ -52,11 +55,9 @@ public class AuthService {
 
         user.setFullName(request.getFullName().trim());
         user.setEmail(email);
-
         user.setPassword(
                 passwordEncoder.encode(request.getPassword())
         );
-
         user.setRole(UserRole.OPERATOR);
         user.setEnabled(true);
 
@@ -99,12 +100,106 @@ public class AuthService {
         );
     }
 
+    // GET LOGGED-IN USER PROFILE
+    @Transactional(readOnly = true)
+    public UserResponse getProfile(String email) {
+
+        User user = getUserByEmail(email);
+
+        return mapToResponse(user);
+    }
+
+    // UPDATE LOGGED-IN USER PROFILE
+    @Transactional
+    public UserResponse updateProfile(
+            String email,
+            ProfileUpdateRequest request) {
+
+        User user = getUserByEmail(email);
+
+        String firstName = request.getFirstName().trim();
+        String lastName = request.getLastName().trim();
+
+        if (firstName.isEmpty() || lastName.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "First name and last name are required"
+            );
+        }
+
+        user.setFirstName(firstName);
+        user.setLastName(lastName);
+        user.setFullName(firstName + " " + lastName);
+
+        User updatedUser = userRepository.save(user);
+
+        return mapToResponse(updatedUser);
+    }
+
+    // CHANGE LOGGED-IN USER PASSWORD
+    @Transactional
+    public void changePassword(
+            String email,
+            ChangePasswordRequest request) {
+
+        User user = getUserByEmail(email);
+
+        if (!passwordEncoder.matches(
+                request.getCurrentPassword(),
+                user.getPassword())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Current password is incorrect"
+            );
+        }
+
+        if (!request.getNewPassword().equals(
+                request.getConfirmNewPassword())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "New password and confirmation do not match"
+            );
+        }
+
+        if (passwordEncoder.matches(
+                request.getNewPassword(),
+                user.getPassword())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "New password must be different from current password"
+            );
+        }
+
+        user.setPassword(
+                passwordEncoder.encode(request.getNewPassword())
+        );
+
+        userRepository.save(user);
+    }
+
+    // FIND AUTHENTICATED USER
+    private User getUserByEmail(String email) {
+
+        return userRepository.findByEmail(
+                email.trim().toLowerCase(Locale.ROOT)
+        ).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "User account not found"
+        ));
+    }
+
     // CONVERT USER ENTITY INTO SAFE RESPONSE
     private UserResponse mapToResponse(User user) {
 
         return new UserResponse(
                 user.getId(),
                 user.getFullName(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getProfilePhotoUrl(),
                 user.getEmail(),
                 user.getRole(),
                 user.isEnabled(),
